@@ -512,6 +512,155 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
   const toolCounts = summaryData?.toolCounts || {};
   const totalRecords = Object.values(toolCounts).reduce((a, b) => a + b, 0);
 
+  // Shared Modals (Search, Activity Log, Project Discussions Group Chat)
+  const renderSharedModals = () => (
+    <>
+      {/* SEARCH MODAL */}
+      {searchModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+          <div className="w-full max-w-2xl bg-[#fbf6f0] border-[2.5px] border-black p-6 space-y-4 shadow-[6px_6px_0px_#000] max-h-[85vh] flex flex-col">
+            <div className="flex items-center justify-between border-b-[2px] border-black pb-3">
+              <div>
+                <span className="font-mono text-[10px] uppercase text-black font-black tracking-widest">
+                  GLOBAL CROSS-MODULE QUERY
+                </span>
+                <h3 className="font-fun font-bold text-xl text-black">
+                  search project workspace
+                </h3>
+              </div>
+              <button
+                onClick={() => setSearchModalOpen(false)}
+                className="text-black hover:bg-black hover:text-white p-1 border border-black cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="relative">
+              <input
+                type="text"
+                autoFocus
+                value={searchQuery}
+                onChange={(e) => handleSearch(e.target.value)}
+                placeholder="Search across crew, tasks, captures, assets, rights, agreements, money, credits..."
+                className="w-full p-3 bg-white border-[2px] border-black font-fun text-sm text-black focus:outline-none"
+              />
+              {searching && (
+                <span className="absolute right-3 top-3.5 font-mono text-[10px] text-black/50 font-bold uppercase animate-pulse">
+                  Searching...
+                </span>
+              )}
+            </div>
+
+            {/* Results list */}
+            <div className="flex-1 overflow-y-auto divide-y divide-black/15 min-h-[200px] max-h-[350px]">
+              {searchResults.length === 0 ? (
+                <div className="p-8 text-center font-fun italic text-xs text-black/60">
+                  {searchQuery ? 'No matching records found across the 12 modules.' : 'Type to search records across all 12 modules.'}
+                </div>
+              ) : (
+                searchResults.map((r, idx) => (
+                  <button
+                    key={`${r.module}-${r.id}-${idx}`}
+                    onClick={() => {
+                      jumpToTool(r.module);
+                      setSearchModalOpen(false);
+                    }}
+                    className="w-full p-3 text-left hover:bg-white transition-colors cursor-pointer flex items-center justify-between gap-3 group"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="px-1.5 py-0.5 bg-black text-white font-mono text-[9px] uppercase font-bold">
+                          {r.module}
+                        </span>
+                        <span className="font-arthouse font-bold text-xs text-black group-hover:text-black/70">
+                          {r.title}
+                        </span>
+                      </div>
+                      <p className="font-fun text-xs text-black/70 mt-1 line-clamp-1">
+                        {r.snippet}
+                      </p>
+                    </div>
+                    <ArrowUpRight className="w-4 h-4 text-black/30 group-hover:text-black shrink-0" />
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ACTIVITY LOG MODAL */}
+      {activityModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+          <div className="w-full max-w-xl bg-[#fbf6f0] border-[2.5px] border-black p-6 space-y-4 shadow-[6px_6px_0px_#000] max-h-[85vh] flex flex-col">
+            <div className="flex items-center justify-between border-b-[2px] border-black pb-3">
+              <div>
+                <span className="font-mono text-[10px] uppercase text-black font-black tracking-widest">
+                  IMMUTABLE AUDIT TRAIL
+                </span>
+                <h3 className="font-fun font-bold text-xl text-black">
+                  workspace activity history
+                </h3>
+              </div>
+              <button
+                onClick={() => setActivityModalOpen(false)}
+                className="text-black hover:bg-black hover:text-white p-1 border border-black cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto divide-y divide-black/15 min-h-[200px] max-h-[400px]">
+              {loadingActivity ? (
+                <div className="p-8 text-center font-mono text-xs text-black/60 animate-pulse">
+                  FETCHING ACTIVITY AUDIT LOG...
+                </div>
+              ) : activities.length === 0 ? (
+                <div className="p-8 text-center font-fun italic text-xs text-black/60">
+                  No logged activities recorded for this project yet.
+                </div>
+              ) : (
+                activities.map((act) => (
+                  <div key={act.id} className="p-3 space-y-1">
+                    <div className="flex items-center justify-between text-[10px] font-mono">
+                      <div className="flex items-center gap-1.5">
+                        <span className="px-1.5 py-0.5 bg-black text-white font-bold uppercase">
+                          {act.module_key}
+                        </span>
+                        <span className="font-bold text-black">{act.user_name}</span>
+                      </div>
+                      <span className="text-black/50">
+                        {new Date(act.created_at).toLocaleString()}
+                      </span>
+                    </div>
+                    <p className="font-fun text-xs text-black font-bold">
+                      {act.title}
+                    </p>
+                    {act.details && (
+                      <p className="font-fun italic text-xs text-black/75">
+                        {act.details}
+                      </p>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* PROJECT DISCUSSIONS MODAL */}
+      <ProjectDiscussionsModal
+        projectId={projectId}
+        projectTitle={project?.title || 'Creative Project'}
+        isOpen={discussionsModalOpen}
+        onClose={() => setDiscussionsModalOpen(false)}
+        userRole={userRole}
+      />
+    </>
+  );
+
   // -----------------------------------------------------------------
   // WEB VIEW (DESKTOP): TOOLS ON LEFT COLUMN, ACTIVE TOOL IN THE MIDDLE
   // -----------------------------------------------------------------
@@ -925,6 +1074,9 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
             {renderActiveTool()}
           </div>
         </section>
+
+        {/* Shared Workspace Modals */}
+        {renderSharedModals()}
       </div>
     );
   }
@@ -966,6 +1118,9 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
         <div className="flex-1">
           {renderActiveTool()}
         </div>
+
+        {/* Shared Workspace Modals */}
+        {renderSharedModals()}
       </div>
     );
   }
@@ -1099,149 +1254,8 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
         </div>
       </div>
 
-      {/* SEARCH MODAL */}
-      {searchModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl bg-[#fbf6f0] border-[2.5px] border-black p-6 space-y-4 shadow-[6px_6px_0px_#000] max-h-[85vh] flex flex-col">
-            <div className="flex items-center justify-between border-b-[2px] border-black pb-3">
-              <div>
-                <span className="font-mono text-[10px] uppercase text-black font-black tracking-widest">
-                  GLOBAL CROSS-MODULE QUERY
-                </span>
-                <h3 className="font-fun font-bold text-xl text-black">
-                  search project workspace
-                </h3>
-              </div>
-              <button
-                onClick={() => setSearchModalOpen(false)}
-                className="text-black hover:bg-black hover:text-white p-1 border border-black cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="relative">
-              <input
-                type="text"
-                autoFocus
-                value={searchQuery}
-                onChange={(e) => handleSearch(e.target.value)}
-                placeholder="Search across crew, tasks, captures, assets, rights, agreements, money, credits..."
-                className="w-full p-3 bg-white border-[2px] border-black font-fun text-sm text-black focus:outline-none"
-              />
-              {searching && (
-                <span className="absolute right-3 top-3.5 font-mono text-[10px] text-black/50 font-bold uppercase animate-pulse">
-                  Searching...
-                </span>
-              )}
-            </div>
-
-            {/* Results list */}
-            <div className="flex-1 overflow-y-auto divide-y divide-black/15 min-h-[200px] max-h-[350px]">
-              {searchResults.length === 0 ? (
-                <div className="p-8 text-center font-fun italic text-xs text-black/60">
-                  {searchQuery ? 'No matching records found across the 12 modules.' : 'Type to search records across all 12 modules.'}
-                </div>
-              ) : (
-                searchResults.map((r, idx) => (
-                  <button
-                    key={`${r.module}-${r.id}-${idx}`}
-                    onClick={() => {
-                      jumpToTool(r.module);
-                      setSearchModalOpen(false);
-                    }}
-                    className="w-full p-3 text-left hover:bg-white transition-colors cursor-pointer flex items-center justify-between gap-3 group"
-                  >
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="px-1.5 py-0.5 bg-black text-white font-mono text-[9px] uppercase font-bold">
-                          {r.module}
-                        </span>
-                        <span className="font-arthouse font-bold text-xs text-black group-hover:text-black/70">
-                          {r.title}
-                        </span>
-                      </div>
-                      <p className="font-fun text-xs text-black/70 mt-1 line-clamp-1">
-                        {r.snippet}
-                      </p>
-                    </div>
-                    <ArrowUpRight className="w-4 h-4 text-black/30 group-hover:text-black shrink-0" />
-                  </button>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ACTIVITY LOG MODAL */}
-      {activityModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
-          <div className="w-full max-w-xl bg-[#fbf6f0] border-[2.5px] border-black p-6 space-y-4 shadow-[6px_6px_0px_#000] max-h-[85vh] flex flex-col">
-            <div className="flex items-center justify-between border-b-[2px] border-black pb-3">
-              <div>
-                <span className="font-mono text-[10px] uppercase text-black font-black tracking-widest">
-                  IMMUTABLE AUDIT TRAIL
-                </span>
-                <h3 className="font-fun font-bold text-xl text-black">
-                  workspace activity history
-                </h3>
-              </div>
-              <button
-                onClick={() => setActivityModalOpen(false)}
-                className="text-black hover:bg-black hover:text-white p-1 border border-black cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto divide-y divide-black/15 min-h-[200px] max-h-[400px]">
-              {loadingActivity ? (
-                <div className="p-8 text-center font-mono text-xs text-black/60 animate-pulse">
-                  FETCHING ACTIVITY AUDIT LOG...
-                </div>
-              ) : activities.length === 0 ? (
-                <div className="p-8 text-center font-fun italic text-xs text-black/60">
-                  No logged activities recorded for this project yet.
-                </div>
-              ) : (
-                activities.map((act) => (
-                  <div key={act.id} className="p-3 space-y-1">
-                    <div className="flex items-center justify-between text-[10px] font-mono">
-                      <div className="flex items-center gap-1.5">
-                        <span className="px-1.5 py-0.5 bg-black text-white font-bold uppercase">
-                          {act.module_key}
-                        </span>
-                        <span className="font-bold text-black">{act.user_name}</span>
-                      </div>
-                      <span className="text-black/50">
-                        {new Date(act.created_at).toLocaleString()}
-                      </span>
-                    </div>
-                    <p className="font-fun text-xs text-black font-bold">
-                      {act.title}
-                    </p>
-                    {act.details && (
-                      <p className="font-fun italic text-xs text-black/75">
-                        {act.details}
-                      </p>
-                    )}
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* PROJECT DISCUSSIONS MODAL */}
-      <ProjectDiscussionsModal
-        projectId={projectId}
-        projectTitle={project?.title || 'Creative Project'}
-        isOpen={discussionsModalOpen}
-        onClose={() => setDiscussionsModalOpen(false)}
-        userRole={userRole}
-      />
+      {/* Shared Workspace Modals */}
+      {renderSharedModals()}
     </div>
   );
 };

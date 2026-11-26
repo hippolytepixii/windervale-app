@@ -163,6 +163,17 @@ export const AgreementTool: React.FC<ToolProps> = ({
         </div>
 
         <div className="flex items-center gap-3">
+          {agreements.length > 0 && (
+            <button
+              onClick={() => setExportingAgreement(agreements[0])}
+              className="py-2 px-3.5 bg-white hover:bg-black hover:text-white border-[2px] border-black text-black font-mono text-xs font-bold uppercase flex items-center gap-1.5 cursor-pointer transition-colors"
+              title="Export Covenant as Document / PDF"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>EXPORT COVENANT</span>
+            </button>
+          )}
+
           {userRole === 'owner' && (
             <button
               onClick={() => setCreateModal(true)}
