@@ -15,9 +15,11 @@ import {
   Layers,
   DollarSign,
   FileCheck,
-  Check
+  Check,
+  Download
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
+import { ExportAgreementModal } from './ExportAgreementModal';
 
 interface ToolProps {
   projectId: string;
@@ -60,6 +62,7 @@ export const AgreementTool: React.FC<ToolProps> = ({
   const [loading, setLoading] = useState(true);
   const [createModal, setCreateModal] = useState(false);
   const [activeStep, setActiveStep] = useState(0);
+  const [exportingAgreement, setExportingAgreement] = useState<AgreementItem | null>(null);
 
   // Form states
   const [title, setTitle] = useState('');
@@ -337,6 +340,15 @@ export const AgreementTool: React.FC<ToolProps> = ({
                     </span>
                   )}
 
+                  <button
+                    onClick={() => setExportingAgreement(agr)}
+                    className="px-3 py-1.5 bg-white hover:bg-black hover:text-white text-black font-mono text-xs uppercase font-bold border border-black cursor-pointer transition-colors flex items-center gap-1.5"
+                    title="Export Covenant as Document / PDF"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Export</span>
+                  </button>
+
                   {userRole === 'owner' && (
                     <button
                       onClick={() => handleDelete(agr.id)}
@@ -461,6 +473,17 @@ export const AgreementTool: React.FC<ToolProps> = ({
             </form>
           </div>
         </div>
+      )}
+
+      {/* Export Agreement Modal */}
+      {exportingAgreement && (
+        <ExportAgreementModal
+          agreement={exportingAgreement}
+          projectTitle="PROJECT COVENANT"
+          members={members}
+          isOpen={true}
+          onClose={() => setExportingAgreement(null)}
+        />
       )}
 
       {/* Legal Consensus Disclaimer */}

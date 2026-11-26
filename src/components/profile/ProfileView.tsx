@@ -3,7 +3,8 @@ import { api } from '../../services/api';
 import { Profile, User } from '../../types';
 import { useAuth } from '../../context/AuthContext';
 import { MonogramSeal } from '../common/MonogramSeal';
-import { Settings as SettingsIcon, MapPin, ExternalLink, CheckCircle, Clock, Link as LinkIcon, Film } from 'lucide-react';
+import { SafetyActionModal } from '../common/SafetyActionModal';
+import { Settings as SettingsIcon, MapPin, ExternalLink, CheckCircle, Clock, Link as LinkIcon, Film, ShieldAlert } from 'lucide-react';
 
 interface ProfileViewProps {
   userId?: string;
@@ -17,6 +18,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ userId, onOpenWorkspac
   const [profile, setProfile] = useState<Profile | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [safetyModalOpen, setSafetyModalOpen] = useState(false);
 
   const isOwnProfile = !userId || userId === currentUser?.id;
 
@@ -89,6 +91,17 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ userId, onOpenWorkspac
               >
                 <SettingsIcon className="w-3.5 h-3.5" />
                 <span className="text-[10px] uppercase">SETTINGS</span>
+              </button>
+            )}
+
+            {!isOwnProfile && (
+              <button
+                onClick={() => setSafetyModalOpen(true)}
+                className="p-2 bg-white text-black border-[2px] border-black text-xs flex items-center gap-1.5 font-arthouse font-bold cursor-pointer hover:bg-black hover:text-white transition-colors"
+                title="Safety & Moderation Options"
+              >
+                <ShieldAlert className="w-3.5 h-3.5" />
+                <span className="text-[10px] uppercase">REPORT / BLOCK</span>
               </button>
             )}
           </div>
@@ -274,6 +287,20 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ userId, onOpenWorkspac
         </div>
       </div>
       </div>
+
+      {/* Safety & Moderation Modal */}
+      {!isOwnProfile && user && (
+        <SafetyActionModal
+          targetUserId={user.id}
+          targetUserName={profile.display_name || user.name || 'Practitioner'}
+          isOpen={safetyModalOpen}
+          onClose={() => setSafetyModalOpen(false)}
+          onBlocked={() => {
+            setSafetyModalOpen(false);
+            loadData();
+          }}
+        />
+      )}
     </div>
   );
 };

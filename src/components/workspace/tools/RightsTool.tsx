@@ -20,7 +20,8 @@ import {
   Edit2,
   History,
   AlertTriangle,
-  AlertCircle
+  AlertCircle,
+  Download
 } from 'lucide-react';
 
 interface ToolProps {
@@ -112,6 +113,50 @@ export const RightsTool: React.FC<ToolProps> = ({
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleExportRightsCsv = () => {
+    if (rights.length === 0) return;
+    const headers = [
+      'Right ID',
+      'Contributor',
+      'Role',
+      'Asset Name',
+      'Asset Type',
+      'Ownership %',
+      'Territory',
+      'Exclusivity',
+      'Contractual Status',
+      'Background IP',
+      'Streaming Split %',
+      'Sync Split %',
+      'Licensing Split %'
+    ];
+    const rows = rights.map(r => [
+      `"${r.id}"`,
+      `"${(r.contributor_name || '').replace(/"/g, '""')}"`,
+      `"${(r.role || '').replace(/"/g, '""')}"`,
+      `"${(r.asset_name || '').replace(/"/g, '""')}"`,
+      `"${(r.asset_type || '').replace(/"/g, '""')}"`,
+      r.ownership_percentage ?? 0,
+      `"${(r.territory || 'Worldwide').replace(/"/g, '""')}"`,
+      `"${r.exclusivity || 'non-exclusive'}"`,
+      `"${r.contractual_status || 'unconfirmed'}"`,
+      r.is_background_ip ? 'YES' : 'NO',
+      r.revenue_splits?.streaming ?? 0,
+      r.revenue_splits?.sync ?? 0,
+      r.revenue_splits?.licensing ?? 0
+    ]);
+    const csvContent = [headers.join(','), ...rows.map(row => row.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `rights_registry_${projectId}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -249,6 +294,15 @@ export const RightsTool: React.FC<ToolProps> = ({
           >
             <History className="w-3.5 h-3.5" />
             <span>AUDIT TRAIL</span>
+          </button>
+
+          <button
+            onClick={handleExportRightsCsv}
+            disabled={rights.length === 0}
+            className="py-2 px-3 bg-white hover:bg-black hover:text-white border-[2px] border-black text-black font-mono text-xs font-bold uppercase flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>EXPORT CSV</span>
           </button>
 
           {userRole === 'owner' && (

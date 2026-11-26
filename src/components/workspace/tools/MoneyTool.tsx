@@ -19,7 +19,8 @@ import {
   Calculator,
   ShieldCheck,
   TrendingUp,
-  Receipt
+  Receipt,
+  Download
 } from 'lucide-react';
 
 interface ToolProps {
@@ -87,6 +88,32 @@ export const MoneyTool: React.FC<ToolProps> = ({
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleExportLedgerCsv = () => {
+    if (transactions.length === 0) return;
+    const headers = ['Transaction ID', 'Date', 'Type', 'Category', 'Description', 'Amount', 'Currency', 'Recipient', 'Approved'];
+    const rows = transactions.map(t => [
+      `"${t.id}"`,
+      `"${t.transaction_date}"`,
+      `"${t.type}"`,
+      `"${t.category || ''}"`,
+      `"${(t.description || '').replace(/"/g, '""')}"`,
+      t.amount,
+      `"${t.currency || 'INR'}"`,
+      `"${t.recipient_name || ''}"`,
+      t.is_approved ? 'YES' : 'NO'
+    ]);
+    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `financial_ledger_${projectId}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -161,6 +188,16 @@ export const MoneyTool: React.FC<ToolProps> = ({
         </div>
 
         <div className="flex items-center gap-3">
+          <button
+            onClick={handleExportLedgerCsv}
+            disabled={transactions.length === 0}
+            className="btn-editorial text-xs px-3 py-2 flex items-center gap-1.5 cursor-pointer bg-white text-black hover:bg-black hover:text-white disabled:opacity-40"
+            title="Export Complete Financial Ledger as CSV"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>EXPORT CSV</span>
+          </button>
+
           {userRole !== 'viewer' && (
             <button
               onClick={() => setCreateModal(true)}

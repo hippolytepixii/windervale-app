@@ -245,6 +245,13 @@ export interface StudioAsset {
   version_number?: string;
   is_master?: number;
   approval_status?: 'pending' | 'approved' | 'in_review';
+  classification?: string;
+  supporting_licence_id?: string;
+  clearance_status?: 'pending' | 'cleared' | 'restricted' | 'rejected';
+  technical_format?: string;
+  technical_specifications?: Record<string, any>;
+  distribution_eligible?: number;
+  verification_checklist?: string[];
   is_archived?: number;
   created_at: string;
 }
@@ -320,6 +327,15 @@ export interface RightRecord {
   expiration_date?: string;
   asset_name?: string;
   asset_type?: string;
+  asset_id?: string;
+  classification?: string;
+  is_background_ip?: number;
+  contractual_status?: 'unconfirmed' | 'confirmed' | 'flagged_for_review';
+  confirmed_agreement_id?: string;
+  confirmed_at?: string;
+  approved_by?: string;
+  approved_at?: string;
+  rights_type?: 'ownership' | 'assignment' | 'licensing' | 'permission' | 'revenue_entitlement' | 'attribution';
   permissions?: string[];
   duration?: string;
   restrictions?: string;
@@ -340,6 +356,47 @@ export interface RightRecord {
 }
 
 // 03. AGREEMENT
+export interface AgreementClause {
+  id: string;
+  agreement_id: string;
+  clause_id: string;
+  title: string;
+  category: 'ownership' | 'rights_assignment' | 'licensing' | 'compensation' | 'revenue_sharing' | 'confidentiality' | 'deliverables' | 'attribution' | 'exclusivity' | 'termination' | 'dispute_resolution' | string;
+  clause_text: string;
+  related_rights_id?: string;
+  relevant_parties?: string[];
+  review_status?: 'pending' | 'reviewed' | 'disputed';
+  negotiation_status?: 'open' | 'counterproposal' | 'accepted' | 'rejected';
+  approval_status?: 'draft' | 'approved' | 'rejected';
+  version_number?: number;
+  amendment_history?: {
+    version: number;
+    changed_by: string;
+    changed_at: string;
+    previous_text: string;
+    change_summary: string;
+  }[];
+  order_index?: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AgreementSignature {
+  id: string;
+  agreement_id: string;
+  version_number: number;
+  signatory_id: string;
+  signatory_name: string;
+  signatory_email: string;
+  signatory_role: string;
+  consent_confirmed: number;
+  consent_text: string;
+  ip_address?: string;
+  user_agent?: string;
+  signed_at: string;
+  signature_hash?: string;
+}
+
 export interface AgreementItem {
   id: string;
   project_id: string;
@@ -356,6 +413,16 @@ export interface AgreementItem {
   expiry_date?: string;
   attached_document_url?: string;
   notes?: string;
+  agreement_type?: 'covenant' | 'licence' | 'assignment' | 'distribution' | 'production';
+  version_number?: number;
+  parent_agreement_id?: string;
+  execution_status?: 'draft' | 'under_review' | 'signed' | 'amended' | 'terminated';
+  executed_at?: string;
+  execution_evidence?: string;
+  termination_reason?: string;
+  amendment_notes?: string;
+  structured_clauses?: AgreementClause[];
+  signatures?: AgreementSignature[];
   is_archived?: number;
   clauses?: {
     parties?: string[];
@@ -395,9 +462,60 @@ export interface FinancialTransaction {
   recouped_amount?: number;
   deduction_amount?: number;
   recipient_name?: string;
+  distribution_id?: string;
+  payout_voucher_id?: string;
+  recoupment_rule_id?: string;
+  recoupment_priority?: number;
   status?: 'pending' | 'approved' | 'paid';
   is_archived?: number;
   created_at: string;
+}
+
+export interface PayoutVoucher {
+  id: string;
+  project_id: string;
+  contributor_id: string;
+  contributor_name: string;
+  contributor_role: string;
+  related_asset_id?: string;
+  revenue_stream?: string;
+  source_transaction_id?: string;
+  applicable_agreement_id?: string;
+  calculation_basis: string;
+  gross_entitlement: number;
+  prior_recoupment_deduction?: number;
+  net_payable_amount: number;
+  currency: string;
+  status: 'CALCULATED' | 'PENDING_APPROVAL' | 'APPROVED' | 'PAYMENT_INITIATED' | 'PAID' | 'FAILED' | 'CANCELLED' | 'DISPUTED';
+  payment_reference?: string;
+  payment_method?: string;
+  created_date: string;
+  approved_date?: string;
+  paid_date?: string;
+  supporting_evidence?: string;
+  notes?: string;
+  idempotency_key?: string;
+}
+
+export interface RecoupmentRule {
+  id: string;
+  project_id: string;
+  priority: number;
+  priority_label: string;
+  beneficiary_name: string;
+  beneficiary_user_id?: string;
+  investment_transaction_id?: string;
+  amount_invested_or_owed: number;
+  recoupment_cap?: number;
+  applicable_revenue_streams?: string[];
+  allocation_percentage: number;
+  effective_date?: string;
+  supporting_agreement_id?: string;
+  recouped_amount: number;
+  outstanding_balance: number;
+  recoupment_status: 'active' | 'recouped' | 'paused' | 'cancelled';
+  created_at: string;
+  updated_at: string;
 }
 
 export interface WaterfallStep {
@@ -438,6 +556,39 @@ export interface MoneySummary {
 }
 
 // 09. DISTRIBUTION
+export interface DistributionPayment {
+  id: string;
+  project_id: string;
+  distribution_id: string;
+  financial_transaction_id?: string;
+  payment_reference: string;
+  amount: number;
+  currency: string;
+  payment_date: string;
+  payment_method?: string;
+  payer_name: string;
+  payment_type?: 'cash_receipt' | 'advance' | 'milestone' | 'royalty' | 'refund';
+  notes?: string;
+  idempotency_key?: string;
+  created_at: string;
+}
+
+export interface RightsConflict {
+  id: string;
+  project_id: string;
+  distribution_id: string;
+  conflicting_right_id?: string;
+  conflicting_distribution_id?: string;
+  conflict_type: 'territory_overlap' | 'exclusive_collision' | 'sublicensing_prohibited' | 'expired_licence' | 'unauthorised_media' | string;
+  severity: 'error' | 'warning' | 'info';
+  explanation: string;
+  detected_at: string;
+  resolution_status: 'unresolved' | 'resolved' | 'overridden';
+  resolved_by?: string;
+  resolution_notes?: string;
+  resolved_at?: string;
+}
+
 export interface DistributionRecord {
   id: string;
   project_id: string;
@@ -460,6 +611,19 @@ export interface DistributionRecord {
   exclusivity?: 'exclusive' | 'non-exclusive';
   approval_status?: 'pending' | 'approved' | 'declined';
   agreement_ref?: string;
+  commercial_offer_status?: 'proposed' | 'under_review' | 'agreed' | 'rejected';
+  licence_fee_agreed?: number;
+  distribution_mandate_id?: string;
+  rights_records_authorised?: string[];
+  expected_payment_date?: string;
+  payment_tracking_status?: 'pending' | 'partially_paid' | 'paid' | 'overdue';
+  total_received_amount?: number;
+  outstanding_balance?: number;
+  media_exploitation_types?: string[];
+  reserved_rights_notes?: string;
+  sublicensing_permitted?: number;
+  payments?: DistributionPayment[];
+  conflicts?: RightsConflict[];
   is_archived?: number;
   created_at: string;
   is_legacy?: boolean;
@@ -566,5 +730,39 @@ export interface NotificationItem {
   message: string;
   link?: string;
   is_read: number;
+  created_at: string;
+}
+
+export interface ProjectDiscussion {
+  id: string;
+  project_id: string;
+  user_id: string;
+  title?: string;
+  content: string;
+  category?: string;
+  pinned?: number;
+  parent_id?: string;
+  author_name: string;
+  author_avatar?: string;
+  author_role?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface UserBlock {
+  user_id: string;
+  name: string;
+  display_name?: string;
+  avatar_url?: string;
+  handle?: string;
+}
+
+export interface UserReport {
+  id: string;
+  reporter_id: string;
+  reported_id: string;
+  reason: string;
+  details?: string;
+  status: 'pending' | 'resolved' | 'dismissed';
   created_at: string;
 }

@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { api } from '../../services/api';
 import { Project, ProjectMember, AgreementItem } from '../../types';
 import { MonogramSeal } from '../common/MonogramSeal';
-import { ArrowLeft, Users, Calendar, MapPin, FileSignature, CheckCircle, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Users, Calendar, MapPin, FileSignature, CheckCircle, AlertTriangle, MessageSquare } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { ProjectDiscussionsModal } from '../workspace/ProjectDiscussionsModal';
 
 interface ProjectHomeProps {
   projectId: string;
@@ -22,6 +23,7 @@ export const ProjectHome: React.FC<ProjectHomeProps> = ({
   const [agreements, setAgreements] = useState<AgreementItem[]>([]);
   const [userRole, setUserRole] = useState<'owner' | 'member' | 'viewer'>('viewer');
   const [loading, setLoading] = useState(true);
+  const [discussionsModalOpen, setDiscussionsModalOpen] = useState(false);
 
   useEffect(() => {
     loadProject();
@@ -213,17 +215,35 @@ export const ProjectHome: React.FC<ProjectHomeProps> = ({
           </div>
         </div>
 
-        {/* Big Prominent Stage Transition Button */}
-        <div className="pt-4 border-t border-wv-charcoal relative z-10">
+        {/* Big Prominent Stage Transition Button & Discussions */}
+        <div className="pt-4 border-t border-wv-charcoal relative z-10 flex flex-col sm:flex-row items-center gap-3">
           <button
             onClick={onEnterProjectSpace}
-            className="w-full btn-editorial-poster text-center flex items-center justify-center gap-2 cursor-pointer "
+            className="w-full sm:flex-1 btn-editorial-poster text-center flex items-center justify-center gap-2 cursor-pointer"
           >
             <span>ENTER PROJECT SPACE</span>
             <span className="text-lg leading-none">&rarr;</span>
           </button>
+          <button
+            onClick={() => setDiscussionsModalOpen(true)}
+            className="w-full sm:w-auto py-3.5 px-5 bg-white hover:bg-black hover:text-white border-[2px] border-black text-black font-mono text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-[2px_2px_0px_#000]"
+          >
+            <MessageSquare className="w-4 h-4" />
+            <span>DISCUSSIONS</span>
+          </button>
         </div>
       </div>
+
+      {/* Project Discussions Modal */}
+      {project && (
+        <ProjectDiscussionsModal
+          projectId={projectId}
+          projectTitle={project.title}
+          isOpen={discussionsModalOpen}
+          onClose={() => setDiscussionsModalOpen(false)}
+          userRole={userRole}
+        />
+      )}
     </div>
   );
 };

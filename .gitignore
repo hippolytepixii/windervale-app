@@ -13,7 +13,11 @@ yarn-error.log*
 *.db-journal
 *.db-wal
 *.db-shm
+*.bak
+*.db.bak
 windervale_test.db
+server/backups/
+server/*_backup*.json
 
 # OS files
 .DS_Store

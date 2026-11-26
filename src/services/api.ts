@@ -1089,4 +1089,65 @@ export const api = {
     });
     return handleResponse(res);
   },
+
+  // Safety, Blocking & Reporting
+  async blockUser(userId: string): Promise<{ success: boolean; message: string }> {
+    const res = await fetch(`${API_BASE}/users/${userId}/block`, {
+      method: 'POST',
+      headers: getHeaders(true),
+    });
+    return handleResponse(res);
+  },
+
+  async unblockUser(userId: string): Promise<{ success: boolean; message: string }> {
+    const res = await fetch(`${API_BASE}/users/${userId}/unblock`, {
+      method: 'POST',
+      headers: getHeaders(true),
+    });
+    return handleResponse(res);
+  },
+
+  async getBlockedUsers(): Promise<{ blocked: any[] }> {
+    const res = await fetch(`${API_BASE}/users/blocked`, {
+      headers: getHeaders(true),
+    });
+    return handleResponse(res);
+  },
+
+  async reportUser(userId: string, reason: string, details?: string): Promise<{ success: boolean; message: string }> {
+    const res = await fetch(`${API_BASE}/users/${userId}/report`, {
+      method: 'POST',
+      headers: getHeaders(true),
+      body: JSON.stringify({ reason, details }),
+    });
+    return handleResponse(res);
+  },
+
+  // Project Discussions
+  async getProjectDiscussions(projectId: string): Promise<{ discussions: any[] }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/workspace/discussions`, {
+      headers: getHeaders(true),
+    });
+    return handleResponse(res);
+  },
+
+  async createProjectDiscussion(
+    projectId: string,
+    data: { title?: string; content: string; category?: string; parent_id?: string; pinned?: number }
+  ): Promise<{ discussion: any }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/workspace/discussions`, {
+      method: 'POST',
+      headers: getHeaders(true),
+      body: JSON.stringify(data),
+    });
+    return handleResponse(res);
+  },
+
+  async deleteProjectDiscussion(projectId: string, discussionId: string): Promise<{ success: boolean; message: string }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/workspace/discussions/${discussionId}`, {
+      method: 'DELETE',
+      headers: getHeaders(true),
+    });
+    return handleResponse(res);
+  },
 };

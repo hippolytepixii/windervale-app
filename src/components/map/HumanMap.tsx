@@ -3,7 +3,8 @@ import { api } from '../../services/api';
 import { Profile } from '../../types';
 import { useAuth } from '../../context/AuthContext';
 import { MonogramSeal } from '../common/MonogramSeal';
-import { X, Send, Compass, UserPlus, Check, Clock } from 'lucide-react';
+import { SafetyActionModal } from '../common/SafetyActionModal';
+import { X, Send, Compass, UserPlus, Check, Clock, ShieldAlert } from 'lucide-react';
 
 interface HumanMapProps {
   onOpenProfile: (userId: string) => void;
@@ -23,6 +24,7 @@ export const HumanMap: React.FC<HumanMapProps> = ({ onOpenProfile }) => {
   const [sendingConnect, setSendingConnect] = useState(false);
   const [connectError, setConnectError] = useState<string | null>(null);
   const [sentRequestIds, setSentRequestIds] = useState<Set<string>>(new Set());
+  const [safetyCreative, setSafetyCreative] = useState<Profile | null>(null);
 
   // Canvas map interaction state
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -512,6 +514,18 @@ export const HumanMap: React.FC<HumanMapProps> = ({ onOpenProfile }) => {
             </button>
           )}
         </div>
+
+        {/* Safety & Moderation Trigger */}
+        <div className="flex items-center justify-end pt-1">
+          <button
+            onClick={() => setSafetyCreative(creative)}
+            className="text-[10px] font-mono text-black/50 hover:text-black flex items-center gap-1 cursor-pointer transition-colors"
+            title="Report or block this practitioner"
+          >
+            <ShieldAlert className="w-3 h-3" />
+            <span>REPORT OR BLOCK</span>
+          </button>
+        </div>
       </div>
     );
   };
@@ -800,6 +814,22 @@ export const HumanMap: React.FC<HumanMapProps> = ({ onOpenProfile }) => {
             )}
           </div>
         </div>
+      )}
+
+      {/* Safety & Moderation Action Modal */}
+      {safetyCreative && (
+        <SafetyActionModal
+          targetUserId={safetyCreative.user_id}
+          targetUserName={safetyCreative.display_name}
+          isOpen={!!safetyCreative}
+          onClose={() => setSafetyCreative(null)}
+          onBlocked={() => {
+            setSafetyCreative(null);
+            setSelectedCreative(null);
+            // Refresh creatives to eliminate blocked practitioner from cartography
+            api.getCreatives().then(res => setCreatives(res.creatives || [])).catch(console.error);
+          }}
+        />
       )}
     </div>
   );

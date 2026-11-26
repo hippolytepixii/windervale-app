@@ -9,9 +9,10 @@ import {
   ArrowLeft, ChevronRight, Layers, FileSignature, CheckCircle,
   AlertTriangle, Bell, ArrowUpRight, Search, Activity, Lock, Unlock,
   HelpCircle, ChevronDown, ChevronUp, History, Shield, CheckCircle2, X,
-  PanelLeftClose, PanelLeftOpen
+  PanelLeftClose, PanelLeftOpen, MessageSquare
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { ProjectDiscussionsModal } from './ProjectDiscussionsModal';
 
 // The 13 Dedicated Tool Modules
 import { ProjectTool } from './tools/ProjectTool';
@@ -113,6 +114,9 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
   const [activityModalOpen, setActivityModalOpen] = useState(false);
   const [activities, setActivities] = useState<WorkspaceActivityItem[]>([]);
   const [loadingActivity, setLoadingActivity] = useState(false);
+
+  // Discussions state
+  const [discussionsModalOpen, setDiscussionsModalOpen] = useState(false);
 
   // Responsive desktop detection
   const [isDesktop, setIsDesktop] = useState(() => {
@@ -551,6 +555,13 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
                   <History className="w-3.5 h-3.5" />
                 </button>
                 <button
+                  onClick={() => setDiscussionsModalOpen(true)}
+                  className="p-1 hover:bg-black hover:text-white border border-black cursor-pointer transition-colors"
+                  title="Project Discussions"
+                >
+                  <MessageSquare className="w-3.5 h-3.5" />
+                </button>
+                <button
                   onClick={handleLockWorkspace}
                   className="p-1 hover:bg-black hover:text-white border border-black cursor-pointer transition-colors flex items-center justify-center"
                   title="Lock Workspace & Log Out"
@@ -622,6 +633,17 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
                   <AlertTriangle className="w-3 h-3" /> SIGN REQUIRED &rarr;
                 </button>
               )}
+            </div>
+
+            {/* Team Discussions Launcher */}
+            <div className="pt-2 border-t border-black/15">
+              <button
+                onClick={() => setDiscussionsModalOpen(true)}
+                className="w-full py-1.5 px-2 bg-white hover:bg-black hover:text-white border border-black font-mono text-[10px] uppercase font-bold text-black flex items-center justify-center gap-1.5 cursor-pointer transition-colors shadow-[1px_1px_0px_#000]"
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                <span>Team Discussions</span>
+              </button>
             </div>
           </div>
 
@@ -721,14 +743,24 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
                   PROJECT CONTEXT &middot; {project.title}
                 </span>
               </div>
-              <button
-                onClick={() => setShowProjectContext(!showProjectContext)}
-                className="font-mono text-[10px] text-black hover:text-black flex items-center gap-1.5 uppercase cursor-pointer px-2.5 py-1 bg-white hover:bg-black hover:text-white border border-black transition-colors shadow-[1px_1px_0px_#000]"
-                title={showProjectContext ? 'Collapse Project Brief' : 'Expand Project Brief'}
-              >
-                <span>{showProjectContext ? 'Hide Brief' : 'Show Brief'}</span>
-                {showProjectContext ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setDiscussionsModalOpen(true)}
+                  className="font-mono text-[10px] text-black hover:text-white hover:bg-black flex items-center gap-1.5 uppercase cursor-pointer px-2.5 py-1 bg-white border border-black transition-colors shadow-[1px_1px_0px_#000]"
+                  title="Open Project Discussions"
+                >
+                  <MessageSquare className="w-3 h-3" />
+                  <span>Discussions</span>
+                </button>
+                <button
+                  onClick={() => setShowProjectContext(!showProjectContext)}
+                  className="font-mono text-[10px] text-black hover:text-black flex items-center gap-1.5 uppercase cursor-pointer px-2.5 py-1 bg-white hover:bg-black hover:text-white border border-black transition-colors shadow-[1px_1px_0px_#000]"
+                  title={showProjectContext ? 'Collapse Project Brief' : 'Expand Project Brief'}
+                >
+                  <span>{showProjectContext ? 'Hide Brief' : 'Show Brief'}</span>
+                  {showProjectContext ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                </button>
+              </div>
             </div>
 
             {showProjectContext && (
@@ -860,6 +892,14 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
                   {project.title}
                 </span>
               </div>
+              <button
+                onClick={() => setDiscussionsModalOpen(true)}
+                className="px-2.5 py-1 bg-white hover:bg-black hover:text-white text-black font-mono text-[10px] font-bold uppercase border border-black transition-colors flex items-center gap-1.5 cursor-pointer shadow-[1px_1px_0px_#000]"
+                title="Open Team Project Discussions"
+              >
+                <MessageSquare className="w-3 h-3" />
+                <span>Discussions</span>
+              </button>
               {workspace?.sensitive_lock_enabled && isSensitiveUnlocked && (
                 <button
                   onClick={handleRelockSensitive}
@@ -959,6 +999,13 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
             title="Activity"
           >
             <History className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={() => setDiscussionsModalOpen(true)}
+            className="p-1 border border-black bg-white cursor-pointer"
+            title="Discussions"
+          >
+            <MessageSquare className="w-3.5 h-3.5" />
           </button>
           <button
             onClick={handleLockWorkspace}
@@ -1186,6 +1233,15 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
           </div>
         </div>
       )}
+
+      {/* PROJECT DISCUSSIONS MODAL */}
+      <ProjectDiscussionsModal
+        projectId={projectId}
+        projectTitle={project?.title || 'Creative Project'}
+        isOpen={discussionsModalOpen}
+        onClose={() => setDiscussionsModalOpen(false)}
+        userRole={userRole}
+      />
     </div>
   );
 };

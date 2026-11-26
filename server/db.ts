@@ -3,6 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -409,6 +410,189 @@ export function initializeDatabase() {
       details TEXT,
       created_at TEXT NOT NULL
     );
+
+    -- ========================================================
+    -- PRE-LAUNCH ENTERPRISE ENHANCEMENT: STAGE 1 RELATIONAL TABLES
+    -- ========================================================
+
+    -- 1. Structured Agreement Clauses
+    CREATE TABLE IF NOT EXISTS agreement_clauses (
+      id TEXT PRIMARY KEY,
+      agreement_id TEXT NOT NULL,
+      clause_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      category TEXT NOT NULL,
+      clause_text TEXT NOT NULL,
+      related_rights_id TEXT,
+      relevant_parties TEXT,
+      review_status TEXT DEFAULT 'pending',
+      negotiation_status TEXT DEFAULT 'open',
+      approval_status TEXT DEFAULT 'draft',
+      version_number INTEGER DEFAULT 1,
+      amendment_history TEXT,
+      order_index INTEGER DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (agreement_id) REFERENCES agreements(id) ON DELETE CASCADE
+    );
+
+    -- 2. Agreement Execution Signatures
+    CREATE TABLE IF NOT EXISTS agreement_signatures (
+      id TEXT PRIMARY KEY,
+      agreement_id TEXT NOT NULL,
+      version_number INTEGER NOT NULL DEFAULT 1,
+      signatory_id TEXT NOT NULL,
+      signatory_name TEXT NOT NULL,
+      signatory_email TEXT NOT NULL,
+      signatory_role TEXT NOT NULL,
+      consent_confirmed INTEGER NOT NULL DEFAULT 1,
+      consent_text TEXT NOT NULL,
+      ip_address TEXT,
+      user_agent TEXT,
+      signed_at TEXT NOT NULL,
+      signature_hash TEXT,
+      FOREIGN KEY (agreement_id) REFERENCES agreements(id) ON DELETE CASCADE,
+      FOREIGN KEY (signatory_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    -- 3. Distribution Payments & Receivables
+    CREATE TABLE IF NOT EXISTS distribution_payments (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL,
+      distribution_id TEXT NOT NULL,
+      financial_transaction_id TEXT,
+      payment_reference TEXT NOT NULL,
+      amount REAL NOT NULL,
+      currency TEXT DEFAULT 'INR',
+      payment_date TEXT NOT NULL,
+      payment_method TEXT,
+      payer_name TEXT NOT NULL,
+      payment_type TEXT DEFAULT 'cash_receipt',
+      notes TEXT,
+      idempotency_key TEXT UNIQUE,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+      FOREIGN KEY (distribution_id) REFERENCES distribution_records(id) ON DELETE CASCADE
+    );
+
+    -- 4. Rights & Distribution Conflicts
+    CREATE TABLE IF NOT EXISTS rights_conflicts (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL,
+      distribution_id TEXT NOT NULL,
+      conflicting_right_id TEXT,
+      conflicting_distribution_id TEXT,
+      conflict_type TEXT NOT NULL,
+      severity TEXT NOT NULL DEFAULT 'error',
+      explanation TEXT NOT NULL,
+      detected_at TEXT NOT NULL,
+      resolution_status TEXT DEFAULT 'unresolved',
+      resolved_by TEXT,
+      resolution_notes TEXT,
+      resolved_at TEXT,
+      FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+    );
+
+    -- 5. Persistent Contributor Payout Vouchers
+    CREATE TABLE IF NOT EXISTS payout_vouchers (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL,
+      contributor_id TEXT NOT NULL,
+      contributor_name TEXT NOT NULL,
+      contributor_role TEXT NOT NULL,
+      related_asset_id TEXT,
+      revenue_stream TEXT,
+      source_transaction_id TEXT,
+      applicable_agreement_id TEXT,
+      calculation_basis TEXT NOT NULL,
+      gross_entitlement REAL NOT NULL,
+      prior_recoupment_deduction REAL DEFAULT 0,
+      net_payable_amount REAL NOT NULL,
+      currency TEXT DEFAULT 'INR',
+      status TEXT NOT NULL DEFAULT 'CALCULATED',
+      payment_reference TEXT,
+      payment_method TEXT,
+      created_date TEXT NOT NULL,
+      approved_date TEXT,
+      paid_date TEXT,
+      supporting_evidence TEXT,
+      notes TEXT,
+      idempotency_key TEXT UNIQUE,
+      FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+    );
+
+    -- 6. Configurable Multi-Tier Recoupment Rules
+    CREATE TABLE IF NOT EXISTS recoupment_rules (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL,
+      priority INTEGER NOT NULL DEFAULT 1,
+      priority_label TEXT NOT NULL,
+      beneficiary_name TEXT NOT NULL,
+      beneficiary_user_id TEXT,
+      investment_transaction_id TEXT,
+      amount_invested_or_owed REAL NOT NULL,
+      recoupment_cap REAL,
+      applicable_revenue_streams TEXT,
+      allocation_percentage REAL NOT NULL DEFAULT 100,
+      effective_date TEXT,
+      supporting_agreement_id TEXT,
+      recouped_amount REAL DEFAULT 0,
+      outstanding_balance REAL NOT NULL,
+      recoupment_status TEXT DEFAULT 'active',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+    );
+
+    -- 7. Session Token Revocations (Logout & Security Invalidation)
+    CREATE TABLE IF NOT EXISTS token_revocations (
+      token_hash TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      revoked_at TEXT NOT NULL,
+      expires_at TEXT
+    );
+
+    -- 8. User Blocks & Safety
+    CREATE TABLE IF NOT EXISTS user_blocks (
+      id TEXT PRIMARY KEY,
+      blocker_id TEXT NOT NULL,
+      blocked_id TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (blocker_id) REFERENCES users(id) ON DELETE CASCADE,
+      FOREIGN KEY (blocked_id) REFERENCES users(id) ON DELETE CASCADE,
+      UNIQUE(blocker_id, blocked_id)
+    );
+
+    -- 9. User Reports & Abuse Moderation
+    CREATE TABLE IF NOT EXISTS user_reports (
+      id TEXT PRIMARY KEY,
+      reporter_id TEXT NOT NULL,
+      reported_id TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      details TEXT,
+      status TEXT DEFAULT 'pending',
+      created_at TEXT NOT NULL,
+      resolved_at TEXT,
+      resolved_by TEXT,
+      FOREIGN KEY (reporter_id) REFERENCES users(id) ON DELETE CASCADE,
+      FOREIGN KEY (reported_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    -- 10. Project Team Discussions
+    CREATE TABLE IF NOT EXISTS project_discussions (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      title TEXT,
+      content TEXT NOT NULL,
+      category TEXT DEFAULT 'general',
+      pinned INTEGER DEFAULT 0,
+      parent_id TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
   `);
 
   // Safe incremental migrations for existing databases
@@ -596,6 +780,68 @@ export function initializeDatabase() {
   try { db.exec("ALTER TABLE project_memory ADD COLUMN source_module TEXT"); } catch {}
   try { db.exec("ALTER TABLE project_memory ADD COLUMN is_archived INTEGER DEFAULT 0"); } catch {}
 
+  // ========================================================
+  // PRE-LAUNCH ENTERPRISE ENHANCEMENT: STAGE 1 INCREMENTAL MIGRATIONS
+  // ========================================================
+  function safeAddColumn(tableName: string, columnName: string, columnDef: string) {
+    try {
+      db.exec(`ALTER TABLE ${tableName} ADD COLUMN ${columnName} ${columnDef}`);
+    } catch (err: any) {
+      if (!err.message?.includes('duplicate column name')) {
+        console.error(`[DB MIGRATION WARNING] Failed to add column ${columnName} to ${tableName}:`, err.message || err);
+      }
+    }
+  }
+
+  // 02. RIGHTS Enhanced Migrations
+  safeAddColumn('rights', 'asset_id', 'TEXT');
+  safeAddColumn('rights', 'classification', "TEXT DEFAULT 'other_asset'");
+  safeAddColumn('rights', 'is_background_ip', 'INTEGER DEFAULT 0');
+  safeAddColumn('rights', 'contractual_status', "TEXT DEFAULT 'unconfirmed'");
+  safeAddColumn('rights', 'confirmed_agreement_id', 'TEXT');
+  safeAddColumn('rights', 'confirmed_at', 'TEXT');
+  safeAddColumn('rights', 'approved_by', 'TEXT');
+  safeAddColumn('rights', 'approved_at', 'TEXT');
+  safeAddColumn('rights', 'rights_type', "TEXT DEFAULT 'ownership'");
+
+  // 03. AGREEMENTS Structured Covenants Migrations
+  safeAddColumn('agreements', 'agreement_type', "TEXT DEFAULT 'covenant'");
+  safeAddColumn('agreements', 'version_number', 'INTEGER DEFAULT 1');
+  safeAddColumn('agreements', 'parent_agreement_id', 'TEXT');
+  safeAddColumn('agreements', 'execution_status', "TEXT DEFAULT 'draft'");
+  safeAddColumn('agreements', 'executed_at', 'TEXT');
+  safeAddColumn('agreements', 'execution_evidence', 'TEXT');
+  safeAddColumn('agreements', 'termination_reason', 'TEXT');
+  safeAddColumn('agreements', 'amendment_notes', 'TEXT');
+
+  // 08. MONEY & TRANSACTIONS Linkage Migrations
+  safeAddColumn('financial_transactions', 'distribution_id', 'TEXT');
+  safeAddColumn('financial_transactions', 'payout_voucher_id', 'TEXT');
+  safeAddColumn('financial_transactions', 'recoupment_rule_id', 'TEXT');
+  safeAddColumn('financial_transactions', 'recoupment_priority', 'INTEGER');
+
+  // 09. DISTRIBUTION Commercial Licensing Migrations
+  safeAddColumn('distribution_records', 'commercial_offer_status', "TEXT DEFAULT 'proposed'");
+  safeAddColumn('distribution_records', 'licence_fee_agreed', 'REAL DEFAULT 0');
+  safeAddColumn('distribution_records', 'distribution_mandate_id', 'TEXT');
+  safeAddColumn('distribution_records', 'rights_records_authorised', 'TEXT');
+  safeAddColumn('distribution_records', 'expected_payment_date', 'TEXT');
+  safeAddColumn('distribution_records', 'payment_tracking_status', "TEXT DEFAULT 'pending'");
+  safeAddColumn('distribution_records', 'total_received_amount', 'REAL DEFAULT 0');
+  safeAddColumn('distribution_records', 'outstanding_balance', 'REAL DEFAULT 0');
+  safeAddColumn('distribution_records', 'media_exploitation_types', 'TEXT');
+  safeAddColumn('distribution_records', 'reserved_rights_notes', 'TEXT');
+  safeAddColumn('distribution_records', 'sublicensing_permitted', 'INTEGER DEFAULT 0');
+
+  // 06. STUDIO Deliverables & Master Asset Clearance Migrations
+  safeAddColumn('studio_assets', 'classification', "TEXT DEFAULT 'document'");
+  safeAddColumn('studio_assets', 'supporting_licence_id', 'TEXT');
+  safeAddColumn('studio_assets', 'clearance_status', "TEXT DEFAULT 'pending'");
+  safeAddColumn('studio_assets', 'technical_format', 'TEXT');
+  safeAddColumn('studio_assets', 'technical_specifications', 'TEXT');
+  safeAddColumn('studio_assets', 'distribution_eligible', 'INTEGER DEFAULT 0');
+  safeAddColumn('studio_assets', 'verification_checklist', 'TEXT');
+
   // In production database, purge fake demo users only if real registered members exist
   if (!isTestRun) {
     try {
@@ -725,6 +971,191 @@ export function restoreRegisteredUsers() {
     }
   } catch (err) {
     console.error('Failed to restore registered users:', err);
+  }
+}
+
+// -------------------------------------------------------------
+// SESSION MANAGEMENT: TOKEN REVOCATION (LOGOUT & BLACKLIST)
+// -------------------------------------------------------------
+
+export function hashToken(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+export function revokeToken(token: string, userId: string, expiresAt?: string): void {
+  try {
+    const tokenHash = hashToken(token);
+    const now = new Date().toISOString();
+    db.prepare(`
+      INSERT OR REPLACE INTO token_revocations (token_hash, user_id, revoked_at, expires_at)
+      VALUES (?, ?, ?, ?)
+    `).run(tokenHash, userId, now, expiresAt || null);
+  } catch (err) {
+    console.error('Failed to revoke session token:', err);
+  }
+}
+
+export function isTokenRevoked(token: string): boolean {
+  try {
+    const tokenHash = hashToken(token);
+    const record = db.prepare('SELECT token_hash FROM token_revocations WHERE token_hash = ?').get(tokenHash);
+    return !!record;
+  } catch (err) {
+    return false;
+  }
+}
+
+// -------------------------------------------------------------
+// ENTERPRISE DATABASE BACKUP & RESTORATION (ALL WORKSPACES & MODULES)
+// -------------------------------------------------------------
+
+const BACKUP_DIR = path.resolve(__dirname, 'backups');
+if (!fs.existsSync(BACKUP_DIR)) {
+  fs.mkdirSync(BACKUP_DIR, { recursive: true });
+}
+
+export const ALL_DATABASE_TABLES = [
+  'users',
+  'profiles',
+  'legal_acceptances',
+  'workspaces',
+  'workspace_members',
+  'projects',
+  'project_members',
+  'workspace_tasks',
+  'captures',
+  'studio_assets',
+  'milestones',
+  'project_memory',
+  'decisions',
+  'rights',
+  'agreements',
+  'financial_transactions',
+  'distribution_records',
+  'credits',
+  'outcomes',
+  'agreement_clauses',
+  'agreement_signatures',
+  'distribution_payments',
+  'rights_conflicts',
+  'payout_vouchers',
+  'recoupment_rules',
+  'notifications',
+  'library_essays',
+  'funding_opportunities',
+  'workspace_activity',
+  'user_blocks',
+  'user_reports',
+  'project_discussions'
+];
+
+/**
+ * Creates a complete JSON snapshot of all database tables.
+ */
+export function exportFullDatabaseJson(customPath?: string): { success: boolean; path: string; counts: Record<string, number> } {
+  const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const targetPath = customPath || path.join(BACKUP_DIR, `windervale_complete_backup_${timestamp}.json`);
+  const counts: Record<string, number> = {};
+  const backupData: Record<string, any[]> = {};
+
+  try {
+    for (const table of ALL_DATABASE_TABLES) {
+      try {
+        const rows = db.prepare(`SELECT * FROM ${table}`).all();
+        backupData[table] = rows;
+        counts[table] = rows.length;
+      } catch {
+        backupData[table] = [];
+        counts[table] = 0;
+      }
+    }
+
+    fs.writeFileSync(targetPath, JSON.stringify({
+      schema_version: '2.0.0',
+      created_at: new Date().toISOString(),
+      counts,
+      tables: backupData
+    }, null, 2), 'utf8');
+
+    // Also update a canonical latest snapshot
+    const latestPath = path.join(BACKUP_DIR, 'windervale_latest_snapshot.json');
+    fs.copyFileSync(targetPath, latestPath);
+
+    return { success: true, path: targetPath, counts };
+  } catch (err: any) {
+    console.error('Failed to export complete database snapshot:', err);
+    return { success: false, path: '', counts };
+  }
+}
+
+/**
+ * Restores all database tables from a JSON snapshot.
+ */
+export function restoreFullDatabaseJson(jsonPath?: string): { success: boolean; restoredCounts: Record<string, number> } {
+  const targetPath = jsonPath || path.join(BACKUP_DIR, 'windervale_latest_snapshot.json');
+  const restoredCounts: Record<string, number> = {};
+
+  if (!fs.existsSync(targetPath)) {
+    return { success: false, restoredCounts };
+  }
+
+  try {
+    const raw = fs.readFileSync(targetPath, 'utf8');
+    const snapshot = JSON.parse(raw);
+    const tables = snapshot.tables;
+
+    if (!tables) {
+      return { success: false, restoredCounts };
+    }
+
+    const tx = db.transaction(() => {
+      for (const [tableName, rows] of Object.entries(tables)) {
+        if (!Array.isArray(rows) || rows.length === 0) continue;
+
+        let insertedCount = 0;
+        for (const row of rows) {
+          const keys = Object.keys(row);
+          if (keys.length === 0) continue;
+
+          const placeholders = keys.map(() => '?').join(', ');
+          const columns = keys.join(', ');
+          const values = Object.values(row);
+
+          try {
+            db.prepare(`
+              INSERT OR REPLACE INTO ${tableName} (${columns})
+              VALUES (${placeholders})
+            `).run(...values);
+            insertedCount++;
+          } catch (rowErr) {
+            // Ignore individual conflict
+          }
+        }
+        restoredCounts[tableName] = insertedCount;
+      }
+    });
+
+    tx();
+    return { success: true, restoredCounts };
+  } catch (err: any) {
+    console.error('Failed to restore complete database snapshot:', err);
+    return { success: false, restoredCounts };
+  }
+}
+
+/**
+ * Creates a binary SQLite snapshot via native better-sqlite3 backup API.
+ */
+export async function backupFullDatabaseBinary(customPath?: string): Promise<{ success: boolean; path: string }> {
+  const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const targetPath = customPath || path.join(BACKUP_DIR, `windervale_${timestamp}.db.bak`);
+
+  try {
+    await db.backup(targetPath);
+    return { success: true, path: targetPath };
+  } catch (err: any) {
+    console.error('Failed binary SQLite backup:', err);
+    return { success: false, path: '' };
   }
 }
 

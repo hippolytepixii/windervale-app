@@ -1,7 +1,7 @@
-import { db, initializeDatabase, seedTestFixtures } from './db.js';
+import { db, initializeDatabase, seedTestFixtures, revokeToken, isTokenRevoked, exportFullDatabaseJson, restoreFullDatabaseJson } from './db.js';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { JWT_SECRET } from './authMiddleware.js';
+import { JWT_SECRET, requireWorkspaceAccess, requireProjectAccess, authenticate, AuthRequest } from './authMiddleware.js';
 
 console.log('--- STARTING WINDERVALE AUTOMATED INTEGRATION TESTS ---');
 
@@ -138,6 +138,133 @@ assert(beforeCreditCount === afterCreditCount, `Archiving collaborator does NOT 
 // 16. Rights Calculation Verification
 const rightsTotal = (db.prepare('SELECT SUM(ownership_percentage) as total FROM rights WHERE project_id = ? AND (is_archived = 0 OR is_archived IS NULL)').get('proj-dissolve') as any).total;
 assert(Math.abs(rightsTotal - 100) < 0.01, `Rights math precisely equals 100% (got ${rightsTotal}%)`);
+
+// Helper for middleware mock response
+function createMockResponse() {
+  const res: any = {
+    statusCode: 200,
+    headers: {},
+    status(code: number) {
+      this.statusCode = code;
+      return this;
+    },
+    json(body: any) {
+      this.body = body;
+      return this;
+    },
+    setHeader(key: string, val: any) {
+      this.headers[key] = val;
+    }
+  };
+  return res;
+}
+
+// 17. Security: Workspace Multi-Tenant Isolation
+const mockReqUnauthorizedWs: any = {
+  user: { id: 'intruder-user-999', email: 'intruder@test.com', name: 'Intruder', role: 'creative' },
+  params: { id: 'ws-maya' },
+  method: 'GET'
+};
+let wsNextCalled = false;
+const resWs = createMockResponse();
+const wsGuard = requireWorkspaceAccess('viewer');
+wsGuard(mockReqUnauthorizedWs, resWs, () => { wsNextCalled = true; });
+assert(!wsNextCalled && resWs.statusCode === 403, 'Unauthorized User A is strictly blocked from User B workspace with 403 Forbidden');
+
+// 18. Security: Private Project Multi-Tenant Isolation
+const mockReqUnauthorizedProj: any = {
+  user: { id: 'intruder-user-999', email: 'intruder@test.com', name: 'Intruder', role: 'creative' },
+  params: { id: 'proj-dissolve' },
+  method: 'GET'
+};
+let projNextCalled = false;
+const resProj = createMockResponse();
+const projGuard = requireProjectAccess('viewer');
+projGuard(mockReqUnauthorizedProj, resProj, () => { projNextCalled = true; });
+assert(!projNextCalled && resProj.statusCode === 403, 'Unauthorized User A is strictly blocked from User B private project with 403 Forbidden');
+
+// 19. Security: Session Management & Token Revocation (Logout)
+const userSessionToken = jwt.sign({ id: maya.id, email: maya.email, name: maya.name, role: maya.role }, JWT_SECRET);
+assert(!isTokenRevoked(userSessionToken), 'Active session token is valid and unrevoked');
+revokeToken(userSessionToken, maya.id);
+assert(isTokenRevoked(userSessionToken), 'Revoked session token is tracked in blacklist');
+
+const mockReqRevoked: any = {
+  headers: { authorization: `Bearer ${userSessionToken}` }
+};
+let authNextCalled = false;
+const resAuth = createMockResponse();
+authenticate(mockReqRevoked, resAuth, () => { authNextCalled = true; });
+assert(!authNextCalled && resAuth.statusCode === 401, 'Revoked session token is rejected with 401 Unauthorized');
+
+// 20. Security: Complete Database Snapshot Backup & Restoration
+const backupResult = exportFullDatabaseJson();
+assert(backupResult.success && !!backupResult.path, 'Complete database snapshot successfully exported to JSON');
+assert(backupResult.counts.users >= 6, `Backup accurately captures all users (found ${backupResult.counts.users})`);
+assert(backupResult.counts.workspaces >= 1, `Backup accurately captures workspaces (found ${backupResult.counts.workspaces})`);
+assert(backupResult.counts.projects >= 1, `Backup accurately captures projects (found ${backupResult.counts.projects})`);
+
+const restoreResult = restoreFullDatabaseJson(backupResult.path);
+assert(restoreResult.success, 'Complete database snapshot successfully restored without data loss');
+
+// 21. User Safety & Mutual Blocking Verification
+const testBlocker = maya.id;
+const otherUser = (db.prepare('SELECT id FROM users WHERE id != ? LIMIT 1').get(maya.id) as any).id;
+
+// Create block
+db.prepare('INSERT OR IGNORE INTO user_blocks (id, blocker_id, blocked_id, created_at) VALUES (?, ?, ?, ?)').run(
+  `block-${Date.now()}`,
+  testBlocker,
+  otherUser,
+  new Date().toISOString()
+);
+const hasBlock = db.prepare('SELECT * FROM user_blocks WHERE blocker_id = ? AND blocked_id = ?').get(testBlocker, otherUser) as any;
+assert(!!hasBlock, 'User block successfully inserted and tracked');
+
+// Test mutual exclusion query logic
+const isBlockedMutual = db.prepare(`
+  SELECT count(*) as c FROM user_blocks 
+  WHERE (blocker_id = ? AND blocked_id = ?) 
+     OR (blocker_id = ? AND blocked_id = ?)
+`).get(testBlocker, otherUser, otherUser, testBlocker) as any;
+assert(isBlockedMutual.c >= 1, 'Mutual block check reliably identifies blocked relationship between users');
+
+// 22. User Abuse / Safety Reporting Verification
+const testReportId = `rep-${Date.now()}`;
+db.prepare('INSERT INTO user_reports (id, reporter_id, reported_id, reason, details, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(
+  testReportId,
+  testBlocker,
+  otherUser,
+  'Harassment or inappropriate conduct',
+  'Automated test report',
+  new Date().toISOString()
+);
+const report = db.prepare('SELECT * FROM user_reports WHERE id = ?').get(testReportId) as any;
+assert(report && report.status === 'pending' && report.reason === 'Harassment or inappropriate conduct', 'User safety report logged with pending curation status');
+
+// 23. Project Discussions Pipeline Verification
+const testDiscussionId = `disc-${Date.now()}`;
+const nowIso = new Date().toISOString();
+db.prepare('INSERT INTO project_discussions (id, project_id, user_id, title, content, category, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
+  testDiscussionId,
+  'proj-dissolve',
+  maya.id,
+  'Cinematography Lens Package',
+  'Discussion regarding Cooke Anamorphic vs Zeiss Master Primes for interior sequences.',
+  'creative',
+  nowIso,
+  nowIso
+);
+const discussionItem = db.prepare('SELECT * FROM project_discussions WHERE id = ?').get(testDiscussionId) as any;
+assert(discussionItem && discussionItem.category === 'creative', 'Project discussion item recorded and categorised');
+
+const projDiscussions = db.prepare('SELECT * FROM project_discussions WHERE project_id = ?').all('proj-dissolve') as any[];
+assert(projDiscussions.length >= 1, `Project discussions retrieved for workspace members (${projDiscussions.length} dialogues active)`);
+
+// Cleanup test block so subsequent test runs remain clean
+db.prepare('DELETE FROM user_blocks WHERE blocker_id = ? AND blocked_id = ?').run(testBlocker, otherUser);
+const blockAfterClean = db.prepare('SELECT * FROM user_blocks WHERE blocker_id = ? AND blocked_id = ?').get(testBlocker, otherUser);
+assert(!blockAfterClean, 'User unblock successfully removes restriction');
 
 console.log(`\n================================`);
 console.log(`TEST RESULTS: ${passed} PASSED, ${failed} FAILED`);

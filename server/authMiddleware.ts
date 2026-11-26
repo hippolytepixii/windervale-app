@@ -1,8 +1,12 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
-import { db } from './db.js';
+import { db, isTokenRevoked } from './db.js';
 
 export const JWT_SECRET = process.env.JWT_SECRET || 'windervale-secret-key-editorial-1990';
+
+if (process.env.NODE_ENV === 'production' && (!process.env.JWT_SECRET || process.env.JWT_SECRET === 'windervale-secret-key-editorial-1990')) {
+  console.warn('[SECURITY WARNING] Running in production with default JWT_SECRET fallback. Configure JWT_SECRET in environment variables.');
+}
 
 export interface AuthRequest extends Request {
   user?: {
@@ -16,11 +20,16 @@ export interface AuthRequest extends Request {
 export function authenticate(req: AuthRequest, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    // Check cookie or fallback
     return res.status(401).json({ error: 'Authentication required' });
   }
 
   const token = authHeader.split(' ')[1];
+
+  // Verify against session revocation list (logout / security invalidation)
+  if (isTokenRevoked(token)) {
+    return res.status(401).json({ error: 'Session has been revoked or logged out. Please log in again.' });
+  }
+
   try {
     const decoded = jwt.verify(token, JWT_SECRET) as {
       id: string;
@@ -39,16 +48,18 @@ export function optionalAuthenticate(req: AuthRequest, res: Response, next: Next
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith('Bearer ')) {
     const token = authHeader.split(' ')[1];
-    try {
-      const decoded = jwt.verify(token, JWT_SECRET) as {
-        id: string;
-        email: string;
-        name: string;
-        role: string;
-      };
-      req.user = decoded;
-    } catch {
-      // ignore
+    if (!isTokenRevoked(token)) {
+      try {
+        const decoded = jwt.verify(token, JWT_SECRET) as {
+          id: string;
+          email: string;
+          name: string;
+          role: string;
+        };
+        req.user = decoded;
+      } catch {
+        // ignore invalid token for optional auth
+      }
     }
   }
   next();

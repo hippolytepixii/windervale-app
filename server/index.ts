@@ -5,8 +5,19 @@ import jwt from 'jsonwebtoken';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
-import { db, initializeDatabase, ensureUserWorkspace, logWorkspaceActivity, backupRegisteredUsers } from './db.js';
+import {
+  db,
+  initializeDatabase,
+  ensureUserWorkspace,
+  logWorkspaceActivity,
+  backupRegisteredUsers,
+  revokeToken,
+  exportFullDatabaseJson,
+  restoreFullDatabaseJson,
+  backupFullDatabaseBinary
+} from './db.js';
 import { authenticate, optionalAuthenticate, requireProjectAccess, requireWorkspaceAccess, roleHierarchy, JWT_SECRET, AuthRequest } from './authMiddleware.js';
+import { authRateLimiter, pinRateLimiter, uploadRateLimiter, adminRateLimiter } from './rateLimiter.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -15,6 +26,28 @@ initializeDatabase();
 
 const app = express();
 const PORT = process.env.PORT || 3001;
+
+// Trust reverse proxy (e.g. Render, Cloudflare)
+app.set('trust proxy', 1);
+
+// Global Security Headers & HTTPS Enforcement
+app.use((req: Request, res: Response, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('X-XSS-Protection', '1; mode=block');
+
+  const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
+  if (process.env.NODE_ENV === 'production' && !isHttps && req.headers.host) {
+    return res.redirect(301, `https://${req.headers.host}${req.url}`);
+  }
+
+  if (isHttps) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+
+  next();
+});
 
 app.use(cors({
   origin: true,
@@ -28,7 +61,15 @@ const uploadsDir = path.resolve(__dirname, 'uploads');
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
 }
-app.use('/uploads', express.static(uploadsDir));
+app.use('/uploads', express.static(uploadsDir, {
+  setHeaders: (res, filePath) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+    if (filePath.endsWith('.pdf')) {
+      res.setHeader('Content-Type', 'application/pdf');
+    }
+  }
+}));
 
 // Helper for unique IDs
 function generateId(prefix: string) {
@@ -39,7 +80,30 @@ function generateId(prefix: string) {
 // FILE UPLOADS (Profile Pictures & Government ID Verification)
 // -------------------------------------------------------------
 
-app.post('/api/upload', (req: Request, res: Response) => {
+const ALLOWED_UPLOAD_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'pdf']);
+const DISALLOWED_UPLOAD_EXTENSIONS = new Set([
+  'html', 'htm', 'xhtml', 'svg', 'xml', 'js', 'mjs', 'cjs', 'ts', 'jsx', 'tsx',
+  'exe', 'bat', 'cmd', 'sh', 'bash', 'php', 'py', 'pl', 'rb', 'cgi', 'jar', 'vbs', 'scr'
+]);
+
+function isValidFileHeader(buffer: Buffer, ext: string): boolean {
+  if (!buffer || buffer.length < 4) return false;
+  if (ext === 'png') {
+    return buffer.length >= 8 && buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4E && buffer[3] === 0x47;
+  }
+  if (ext === 'jpg' || ext === 'jpeg') {
+    return buffer.length >= 3 && buffer[0] === 0xFF && buffer[1] === 0xD8 && buffer[2] === 0xFF;
+  }
+  if (ext === 'webp') {
+    return buffer.length >= 12 && buffer.toString('utf8', 0, 4) === 'RIFF' && buffer.toString('utf8', 8, 12) === 'WEBP';
+  }
+  if (ext === 'pdf') {
+    return buffer.toString('utf8', 0, 4) === '%PDF';
+  }
+  return false;
+}
+
+app.post('/api/upload', uploadRateLimiter, (req: Request, res: Response) => {
   try {
     const { file, filename } = req.body;
     if (!file || typeof file !== 'string') {
@@ -49,19 +113,35 @@ app.post('/api/upload', (req: Request, res: Response) => {
     let buffer: Buffer;
     let ext = 'png';
 
-    const matches = file.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
+    const matches = file.match(/^data:([A-Za-z0-9-+\/]+);base64,(.+)$/);
     if (matches && matches.length === 3) {
-      const mime = matches[1];
+      const mime = matches[1].toLowerCase();
       buffer = Buffer.from(matches[2], 'base64');
       if (mime.includes('jpeg') || mime.includes('jpg')) ext = 'jpg';
       else if (mime.includes('png')) ext = 'png';
       else if (mime.includes('webp')) ext = 'webp';
       else if (mime.includes('pdf')) ext = 'pdf';
+      else {
+        return res.status(400).json({ error: 'Unsupported file MIME type. Only JPG, PNG, WEBP, and PDF documents are allowed.' });
+      }
     } else {
       buffer = Buffer.from(file, 'base64');
-      if (filename && filename.includes('.')) {
-        ext = filename.split('.').pop() || 'png';
+      if (filename && typeof filename === 'string' && filename.includes('.')) {
+        const rawExt = path.extname(filename).toLowerCase().replace('.', '').trim();
+        if (DISALLOWED_UPLOAD_EXTENSIONS.has(rawExt)) {
+          return res.status(400).json({ error: `File type .${rawExt} is prohibited for security reasons.` });
+        }
+        if (ALLOWED_UPLOAD_EXTENSIONS.has(rawExt)) {
+          ext = rawExt === 'jpeg' ? 'jpg' : rawExt;
+        } else {
+          return res.status(400).json({ error: 'Invalid file extension. Only JPG, PNG, WEBP, and PDF files are permitted.' });
+        }
       }
+    }
+
+    // Verify buffer header magic bytes against specified extension
+    if (!isValidFileHeader(buffer, ext)) {
+      return res.status(400).json({ error: 'Corrupt or deceptive file content. File header does not match permitted format.' });
     }
 
     const uniqueName = `doc-${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${ext}`;
@@ -118,7 +198,7 @@ function resolveCoordinates(cityName?: string): { lat: number; lng: number } {
 // -------------------------------------------------------------
 
 // Register with mandatory versioned legal consent & strict field enforcement
-app.post('/api/auth/register', (req: Request, res: Response) => {
+app.post('/api/auth/register', authRateLimiter, (req: Request, res: Response) => {
   const {
     username,
     email, password, name, disciplines, practices, location, country, bio,
@@ -333,7 +413,7 @@ app.post('/api/auth/self-approve', authenticate, (req: AuthRequest, res: Respons
 });
 
 // Login
-app.post('/api/auth/login', (req: Request, res: Response) => {
+app.post('/api/auth/login', authRateLimiter, (req: Request, res: Response) => {
   const { email, password } = req.body;
   if (!email || !password) {
     return res.status(400).json({ error: 'Email and password required' });
@@ -356,10 +436,20 @@ app.post('/api/auth/login', (req: Request, res: Response) => {
   });
 });
 
+// Logout: Invalidate JWT Session Token Server-Side
+app.post('/api/auth/logout', authenticate, (req: AuthRequest, res: Response) => {
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    const token = authHeader.split(' ')[1];
+    revokeToken(token, req.user!.id);
+  }
+  return res.json({ success: true, message: 'Session successfully revoked and logged out' });
+});
+
 // -------------------------------------------------------------
 // OAUTH (Google & Apple Authentication)
 // -------------------------------------------------------------
-app.post('/api/auth/oauth', (req: Request, res: Response) => {
+app.post('/api/auth/oauth', authRateLimiter, (req: Request, res: Response) => {
   try {
     const { provider, email, name, avatar_url } = req.body;
     if (!email) {
@@ -646,6 +736,13 @@ app.get('/api/map/creatives', optionalAuthenticate, (req: Request, res: Response
     if (r.avatar_public === 0) {
       parsed.avatar_url = null;
     }
+    // If practitioner has disabled public location visibility, obscure specific coordinates and city
+    if (r.location_visibility === 0) {
+      parsed.location = 'Confidential / Decentralized';
+      parsed.country = '';
+      parsed.latitude = null;
+      parsed.longitude = null;
+    }
     const compat = calculateCompatibility(currentProfile || { disciplines: ['Filmmaker'], location: 'Mumbai' }, parsed);
     if (!compat) return null;
     return {
@@ -658,9 +755,16 @@ app.get('/api/map/creatives', optionalAuthenticate, (req: Request, res: Response
     };
   }).filter(Boolean) as any[];
 
-  // Exclude current user from candidate nodes (current user is rendered as YOU in the center)
+  // Exclude current user and any mutually blocked users from candidate nodes
   if (currentUserId) {
-    results = results.filter(r => r.user_id !== currentUserId);
+    results = results.filter(r => {
+      if (r.user_id === currentUserId) return false;
+      const isBlocked = db.prepare(`
+        SELECT id FROM user_blocks
+        WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)
+      `).get(currentUserId, r.user_id, r.user_id, currentUserId);
+      return !isBlocked;
+    });
   }
 
   if (discipline) {
@@ -716,6 +820,10 @@ app.get('/api/profile/:id', (req: Request, res: Response) => {
 
 const WINDERVALE_ADMIN_KEY = process.env.WINDERVALE_ADMIN_KEY || 'windervale-curation-desk-2026';
 
+if (process.env.NODE_ENV === 'production' && (!process.env.WINDERVALE_ADMIN_KEY || process.env.WINDERVALE_ADMIN_KEY === 'windervale-curation-desk-2026')) {
+  console.warn('[SECURITY WARNING] Running in production with default WINDERVALE_ADMIN_KEY. Configure WINDERVALE_ADMIN_KEY in environment variables.');
+}
+
 function verifyAdmin(req: Request, res: Response, next: () => void) {
   const adminKey = req.headers['x-admin-key'] || req.query.adminKey;
   if (adminKey === WINDERVALE_ADMIN_KEY) {
@@ -724,15 +832,15 @@ function verifyAdmin(req: Request, res: Response, next: () => void) {
   return res.status(403).json({ error: 'Unauthorized: Invalid administrative passkey' });
 }
 
-app.post('/api/admin/verify', (req: Request, res: Response) => {
+app.post('/api/admin/verify', adminRateLimiter, (req: Request, res: Response) => {
   const { adminKey } = req.body;
   if (adminKey === WINDERVALE_ADMIN_KEY) {
-    return res.json({ valid: true, adminKey: WINDERVALE_ADMIN_KEY });
+    return res.json({ valid: true });
   }
   return res.status(401).json({ valid: false, error: 'Incorrect administrative passkey' });
 });
 
-app.get('/api/admin/pending-users', verifyAdmin, (req: Request, res: Response) => {
+app.get('/api/admin/pending-users', adminRateLimiter, verifyAdmin, (req: Request, res: Response) => {
   const pending = db.prepare(`
     SELECT u.id as user_id, u.email, u.name, u.created_at,
            p.display_name, p.handle, p.avatar_url, p.location, p.country,
@@ -751,7 +859,7 @@ app.get('/api/admin/pending-users', verifyAdmin, (req: Request, res: Response) =
   });
 });
 
-app.post('/api/admin/approve-user', verifyAdmin, (req: Request, res: Response) => {
+app.post('/api/admin/approve-user', adminRateLimiter, verifyAdmin, (req: Request, res: Response) => {
   const { userId } = req.body;
   if (!userId) {
     return res.status(400).json({ error: 'User ID is required' });
@@ -787,7 +895,7 @@ app.post('/api/admin/approve-user', verifyAdmin, (req: Request, res: Response) =
   return res.json({ success: true, message: 'Creative approved and email verified successfully' });
 });
 
-app.post('/api/admin/verify-email', verifyAdmin, (req: Request, res: Response) => {
+app.post('/api/admin/verify-email', adminRateLimiter, verifyAdmin, (req: Request, res: Response) => {
   const { userId, verified } = req.body;
   if (!userId) {
     return res.status(400).json({ error: 'User ID is required' });
@@ -807,7 +915,7 @@ app.post('/api/admin/verify-email', verifyAdmin, (req: Request, res: Response) =
   return res.json({ success: true, email_verified: isVerified });
 });
 
-app.post('/api/admin/reject-user', verifyAdmin, (req: Request, res: Response) => {
+app.post('/api/admin/reject-user', adminRateLimiter, verifyAdmin, (req: Request, res: Response) => {
   const { userId } = req.body;
   if (!userId) {
     return res.status(400).json({ error: 'User ID is required' });
@@ -822,6 +930,40 @@ app.post('/api/admin/reject-user', verifyAdmin, (req: Request, res: Response) =>
   `).run(now, userId);
 
   return res.json({ success: true, message: 'Creative application declined' });
+});
+
+// Admin Enterprise Backup Trigger (Binary & JSON snapshot)
+app.post('/api/admin/backup', adminRateLimiter, verifyAdmin, async (req: Request, res: Response) => {
+  try {
+    const jsonResult = exportFullDatabaseJson();
+    const binResult = await backupFullDatabaseBinary();
+    return res.json({
+      success: jsonResult.success,
+      json_backup: jsonResult.path,
+      binary_backup: binResult.path,
+      record_counts: jsonResult.counts,
+      timestamp: new Date().toISOString()
+    });
+  } catch (err: any) {
+    console.error('Admin backup error:', err);
+    return res.status(500).json({ error: 'Failed to create complete database snapshot' });
+  }
+});
+
+// Admin Enterprise Restore Trigger
+app.post('/api/admin/restore', adminRateLimiter, verifyAdmin, (req: Request, res: Response) => {
+  try {
+    const { backupPath } = req.body;
+    const restoreResult = restoreFullDatabaseJson(backupPath);
+    return res.json({
+      success: restoreResult.success,
+      restored_counts: restoreResult.restoredCounts,
+      timestamp: new Date().toISOString()
+    });
+  } catch (err: any) {
+    console.error('Admin restore error:', err);
+    return res.status(500).json({ error: 'Failed to restore database snapshot' });
+  }
 });
 
 // -------------------------------------------------------------
@@ -863,6 +1005,15 @@ app.post('/api/connections', authenticate, (req: AuthRequest, res: Response) => 
 
   if (requesterId === recipient_id) {
     return res.status(400).json({ error: 'You cannot connect with yourself' });
+  }
+
+  const isBlocked = db.prepare(`
+    SELECT id FROM user_blocks
+    WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)
+  `).get(requesterId, recipient_id, recipient_id, requesterId);
+
+  if (isBlocked) {
+    return res.status(403).json({ error: 'Unable to establish connection with this practitioner' });
   }
 
   const existing = db.prepare(`
@@ -989,8 +1140,77 @@ app.post('/api/connections/:id/messages', authenticate, (req: AuthRequest, res: 
   return res.status(201).json({ message: created });
 });
 
-// Admin Approval & Verification simulation endpoints
-app.post('/api/admin/approve-user/:id', authenticate, (req: AuthRequest, res: Response) => {
+// -------------------------------------------------------------
+// SAFETY, BLOCKING & ABUSE MODERATION
+// -------------------------------------------------------------
+
+app.post('/api/users/:id/block', authenticate, (req: AuthRequest, res: Response) => {
+  const blockerId = req.user!.id;
+  const blockedId = req.params.id;
+  if (blockerId === blockedId) {
+    return res.status(400).json({ error: 'You cannot block yourself' });
+  }
+
+  const id = generateId('blk');
+  const now = new Date().toISOString();
+  db.prepare(`
+    INSERT OR IGNORE INTO user_blocks (id, blocker_id, blocked_id, created_at)
+    VALUES (?, ?, ?, ?)
+  `).run(id, blockerId, blockedId, now);
+
+  // Sever connections between these practitioners
+  db.prepare(`
+    DELETE FROM connections
+    WHERE (requester_id = ? AND recipient_id = ?)
+       OR (requester_id = ? AND recipient_id = ?)
+  `).run(blockerId, blockedId, blockedId, blockerId);
+
+  return res.json({ success: true, message: 'Practitioner blocked successfully' });
+});
+
+app.post('/api/users/:id/unblock', authenticate, (req: AuthRequest, res: Response) => {
+  const blockerId = req.user!.id;
+  const blockedId = req.params.id;
+  db.prepare(`
+    DELETE FROM user_blocks WHERE blocker_id = ? AND blocked_id = ?
+  `).run(blockerId, blockedId);
+
+  return res.json({ success: true, message: 'Practitioner unblocked successfully' });
+});
+
+app.get('/api/users/blocked', authenticate, (req: AuthRequest, res: Response) => {
+  const userId = req.user!.id;
+  const blocked = db.prepare(`
+    SELECT ub.blocked_id as user_id, u.name, p.display_name, p.avatar_url, p.handle
+    FROM user_blocks ub
+    JOIN users u ON u.id = ub.blocked_id
+    LEFT JOIN profiles p ON p.user_id = ub.blocked_id
+    WHERE ub.blocker_id = ?
+  `).all(userId);
+
+  return res.json({ blocked });
+});
+
+app.post('/api/users/:id/report', authenticate, (req: AuthRequest, res: Response) => {
+  const reporterId = req.user!.id;
+  const reportedId = req.params.id;
+  const { reason, details } = req.body;
+  if (!reason || typeof reason !== 'string' || !reason.trim()) {
+    return res.status(400).json({ error: 'Report reason is required' });
+  }
+
+  const id = generateId('rep');
+  const now = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO user_reports (id, reporter_id, reported_id, reason, details, status, created_at)
+    VALUES (?, ?, ?, ?, ?, 'pending', ?)
+  `).run(id, reporterId, reportedId, reason.trim(), details || '', now);
+
+  return res.json({ success: true, message: 'Report submitted to Windervale moderation desk' });
+});
+
+// Admin Approval & Verification endpoints
+app.post('/api/admin/approve-user/:id', adminRateLimiter, verifyAdmin, (req: Request, res: Response) => {
   const now = new Date().toISOString();
   db.prepare(`
     UPDATE profiles SET
@@ -1208,7 +1428,7 @@ app.put('/api/workspaces/:id/lock', authenticate, requireWorkspaceAccess('admin'
   return res.status(400).json({ error: 'Invalid lock action' });
 });
 
-app.post('/api/workspaces/:id/unlock', authenticate, requireWorkspaceAccess('viewer'), (req: AuthRequest, res: Response) => {
+app.post('/api/workspaces/:id/unlock', pinRateLimiter, authenticate, requireWorkspaceAccess('viewer'), (req: AuthRequest, res: Response) => {
   const { pin } = req.body;
   const ws = db.prepare('SELECT pin_hash FROM workspaces WHERE id = ?').get(req.params.id) as any;
   if (!ws) return res.status(404).json({ error: 'Workspace not found' });
@@ -1224,7 +1444,7 @@ app.post('/api/workspaces/:id/unlock', authenticate, requireWorkspaceAccess('vie
   return res.json({ success: true, unlocked: true });
 });
 
-app.post('/api/workspaces/:id/recover-pin', authenticate, requireWorkspaceAccess('admin'), (req: AuthRequest, res: Response) => {
+app.post('/api/workspaces/:id/recover-pin', pinRateLimiter, authenticate, requireWorkspaceAccess('admin'), (req: AuthRequest, res: Response) => {
   const { account_password, new_pin } = req.body;
   if (!account_password || !new_pin || new_pin.trim().length < 4) {
     return res.status(400).json({ error: 'Account password and new 4+ character PIN required' });
@@ -1264,7 +1484,7 @@ app.put('/api/workspaces/:id/sensitive-lock', authenticate, requireWorkspaceAcce
   }
 });
 
-app.post('/api/workspaces/:id/unlock-sensitive', authenticate, requireWorkspaceAccess('viewer'), (req: AuthRequest, res: Response) => {
+app.post('/api/workspaces/:id/unlock-sensitive', pinRateLimiter, authenticate, requireWorkspaceAccess('viewer'), (req: AuthRequest, res: Response) => {
   const { pin } = req.body;
   const ws = db.prepare('SELECT sensitive_lock_enabled, sensitive_pin_hash, pin_hash FROM workspaces WHERE id = ?').get(req.params.id) as any;
   if (!ws) return res.status(404).json({ error: 'Workspace not found' });
@@ -3113,6 +3333,61 @@ app.get('/api/projects/:projectId/workspace/activity', authenticate, requireProj
   `).all(req.params.projectId);
 
   return res.json({ activities });
+});
+
+// -------------------------------------------------------------
+// WORKSPACE DISCUSSIONS & TEAM DIALOGUES
+// -------------------------------------------------------------
+
+app.get('/api/projects/:projectId/workspace/discussions', authenticate, requireProjectAccess('viewer'), (req: AuthRequest, res: Response) => {
+  const discussions = db.prepare(`
+    SELECT d.*, u.name as author_name, p.avatar_url as author_avatar, pm.project_role as author_role
+    FROM project_discussions d
+    JOIN users u ON u.id = d.user_id
+    LEFT JOIN profiles p ON p.user_id = d.user_id
+    LEFT JOIN project_members pm ON pm.project_id = d.project_id AND pm.user_id = d.user_id
+    WHERE d.project_id = ?
+    ORDER BY d.pinned DESC, d.created_at ASC
+  `).all(req.params.projectId);
+
+  return res.json({ discussions });
+});
+
+app.post('/api/projects/:projectId/workspace/discussions', authenticate, requireProjectAccess('member'), (req: AuthRequest, res: Response) => {
+  const { title, content, category, parent_id, pinned } = req.body;
+  if (!content || typeof content !== 'string' || !content.trim()) {
+    return res.status(400).json({ error: 'Discussion message content is required' });
+  }
+
+  const id = generateId('disc');
+  const now = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO project_discussions (id, project_id, user_id, title, content, category, pinned, parent_id, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(id, req.params.projectId, req.user!.id, title || null, content.trim(), category || 'general', pinned ? 1 : 0, parent_id || null, now, now);
+
+  logWorkspaceActivity(req.params.projectId, req.params.projectId, req.user!.id, req.user!.name, 'discussion_created', `Posted message in project discussions`);
+
+  const created = db.prepare(`
+    SELECT d.*, u.name as author_name, p.avatar_url as author_avatar, pm.project_role as author_role
+    FROM project_discussions d
+    JOIN users u ON u.id = d.user_id
+    LEFT JOIN profiles p ON p.user_id = d.user_id
+    LEFT JOIN project_members pm ON pm.project_id = d.project_id AND pm.user_id = d.user_id
+    WHERE d.id = ?
+  `).get(id);
+
+  return res.status(201).json({ discussion: created });
+});
+
+app.delete('/api/projects/:projectId/workspace/discussions/:id', authenticate, requireProjectAccess('member'), (req: AuthRequest, res: Response) => {
+  const existing = db.prepare('SELECT user_id FROM project_discussions WHERE id = ? AND project_id = ?').get(req.params.id, req.params.projectId) as any;
+  if (!existing) {
+    return res.status(404).json({ error: 'Discussion message not found' });
+  }
+
+  db.prepare('DELETE FROM project_discussions WHERE id = ?').run(req.params.id);
+  return res.json({ success: true, message: 'Discussion message deleted' });
 });
 
 // -------------------------------------------------------------
