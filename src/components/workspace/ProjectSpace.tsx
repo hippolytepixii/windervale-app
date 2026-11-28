@@ -6,7 +6,7 @@ import {
 } from '../../types';
 import { MonogramSeal } from '../common/MonogramSeal';
 import {
-  ArrowLeft, ChevronRight, Layers, FileSignature, CheckCircle,
+  ArrowLeft, ArrowRight, ChevronRight, Layers, FileSignature, CheckCircle,
   AlertTriangle, Bell, ArrowUpRight, Search, Activity, Lock, Unlock,
   HelpCircle, ChevronDown, ChevronUp, History, Shield, CheckCircle2, X,
   PanelLeftClose, PanelLeftOpen, MessageSquare
@@ -661,11 +661,58 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
     </>
   );
 
+  // Module sequence calculations for quick corner navigation
+  const currentModuleKey = activeModule || '00_PROJECT';
+  const currentMod = MODULES.find((m) => m.key === currentModuleKey);
+  const currentModuleIndex = MODULES.findIndex((m) => m.key === currentModuleKey);
+  const prevModule = currentModuleIndex > 0 ? MODULES[currentModuleIndex - 1] : null;
+  const nextModule = currentModuleIndex < MODULES.length - 1 ? MODULES[currentModuleIndex + 1] : null;
+
+  // Small, clearly visible editorial corner navigation dock
+  const renderQuickNavCorner = () => (
+    <aside
+      aria-label="Module Quick Navigation"
+      className="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-40 flex items-center gap-1.5 bg-[#fbf6f0] border-[2.5px] border-black p-1.5 shadow-[4px_4px_0px_#000] select-none animate-editorial-fade"
+    >
+      {prevModule && (
+        <button
+          onClick={() => setActiveModule(prevModule.key)}
+          className="py-1 px-2.5 bg-white hover:bg-black hover:text-white text-black border-[1.5px] border-black font-mono text-[10px] uppercase font-bold flex items-center gap-1 cursor-pointer transition-colors shadow-[1px_1px_0px_#000]"
+          title={`Previous: ${prevModule.num} ${prevModule.title}`}
+        >
+          <ArrowLeft className="w-3 h-3" />
+          <span className="hidden sm:inline">{prevModule.num}</span>
+        </button>
+      )}
+
+      <div className="px-2 font-mono text-[11px] font-bold text-black flex items-center gap-1">
+        <span className="text-black">{currentMod?.num}</span>
+        <span className="text-black/30">/</span>
+        <span className="text-black/60">12</span>
+      </div>
+
+      {nextModule ? (
+        <button
+          onClick={() => setActiveModule(nextModule.key)}
+          className="py-1.5 px-3 sm:px-4 bg-black hover:bg-zinc-800 text-white font-mono text-xs uppercase font-bold flex items-center gap-2 cursor-pointer transition-colors shadow-[2px_2px_0px_#000]"
+          title={`Go to next tool: ${nextModule.num} ${nextModule.title}`}
+        >
+          <span>NEXT: {nextModule.num} {nextModule.title}</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </button>
+      ) : (
+        <span className="py-1 px-2.5 bg-[#2D7A4C]/15 border border-[#2D7A4C] text-[#2D7A4C] font-mono text-[10px] uppercase font-bold flex items-center gap-1">
+          <CheckCircle2 className="w-3 h-3" />
+          <span>ALL TOOLS REVIEWED</span>
+        </span>
+      )}
+    </aside>
+  );
+
   // -----------------------------------------------------------------
   // WEB VIEW (DESKTOP): TOOLS ON LEFT COLUMN, ACTIVE TOOL IN THE MIDDLE
   // -----------------------------------------------------------------
   if (isDesktop) {
-    const currentMod = MODULES.find((m) => m.key === (activeModule || '00_PROJECT'));
 
     return (
       <div className="flex-1 flex flex-row min-h-0 h-full w-full bg-white">
@@ -1049,6 +1096,16 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
                 <MessageSquare className="w-3 h-3" />
                 <span>Discussions</span>
               </button>
+              {nextModule && (
+                <button
+                  onClick={() => setActiveModule(nextModule.key)}
+                  className="px-2.5 py-1 bg-black text-white hover:bg-zinc-800 font-mono text-[10px] font-bold uppercase border border-black transition-colors flex items-center gap-1.5 cursor-pointer shadow-[1px_1px_0px_#000]"
+                  title={`Next Tool: ${nextModule.num} ${nextModule.title}`}
+                >
+                  <span>NEXT: {nextModule.num} {nextModule.title}</span>
+                  <ArrowRight className="w-3 h-3 text-white" />
+                </button>
+              )}
               {workspace?.sensitive_lock_enabled && isSensitiveUnlocked && (
                 <button
                   onClick={handleRelockSensitive}
@@ -1074,6 +1131,9 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
             {renderActiveTool()}
           </div>
         </section>
+
+        {/* Quick Corner Navigation Dock */}
+        {renderQuickNavCorner()}
 
         {/* Shared Workspace Modals */}
         {renderSharedModals()}
@@ -1118,6 +1178,9 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
         <div className="flex-1">
           {renderActiveTool()}
         </div>
+
+        {/* Quick Corner Navigation Dock */}
+        {renderQuickNavCorner()}
 
         {/* Shared Workspace Modals */}
         {renderSharedModals()}
