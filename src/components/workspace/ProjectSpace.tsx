@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { api } from '../../services/api';
 import {
   Project, ProjectMember, AgreementItem, PendingActionItem,
@@ -155,6 +155,14 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
       onEnterModuleScreen(activeModule !== null);
     }
   }, [activeModule, onEnterModuleScreen]);
+
+  const activeToolScrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (activeToolScrollRef.current) {
+      activeToolScrollRef.current.scrollTop = 0;
+    }
+  }, [activeModule]);
 
   // Keep brief open by default only on the first tool ('00_PROJECT');
   // keep it hidden by default on all other tools while giving an option to view it.
@@ -661,53 +669,49 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
     </>
   );
 
-  // Module sequence calculations for quick corner navigation
+  // Module sequence calculations for navigation
   const currentModuleKey = activeModule || '00_PROJECT';
   const currentMod = MODULES.find((m) => m.key === currentModuleKey);
   const currentModuleIndex = MODULES.findIndex((m) => m.key === currentModuleKey);
   const prevModule = currentModuleIndex > 0 ? MODULES[currentModuleIndex - 1] : null;
   const nextModule = currentModuleIndex < MODULES.length - 1 ? MODULES[currentModuleIndex + 1] : null;
 
-  // Small, clearly visible editorial corner navigation dock
-  const renderQuickNavCorner = () => (
-    <aside
-      aria-label="Module Quick Navigation"
-      className="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-40 flex items-center gap-1.5 bg-[#fbf6f0] border-[2.5px] border-black p-1.5 shadow-[4px_4px_0px_#000] select-none animate-editorial-fade"
-    >
-      {prevModule && (
-        <button
-          onClick={() => setActiveModule(prevModule.key)}
-          className="py-1 px-2.5 bg-white hover:bg-black hover:text-white text-black border-[1.5px] border-black font-mono text-[10px] uppercase font-bold flex items-center gap-1 cursor-pointer transition-colors shadow-[1px_1px_0px_#000]"
-          title={`Previous: ${prevModule.num} ${prevModule.title}`}
-        >
-          <ArrowLeft className="w-3 h-3" />
-          <span className="hidden sm:inline">{prevModule.num}</span>
-        </button>
-      )}
+  // Small, pretty wine-red arrow strictly at the end of the tool (never floats or gets in between content)
+  const renderEndOfToolNavigation = () => {
+    if (!nextModule) return null;
 
-      <div className="px-2 font-mono text-[11px] font-bold text-black flex items-center gap-1">
-        <span className="text-black">{currentMod?.num}</span>
-        <span className="text-black/30">/</span>
-        <span className="text-black/60">12</span>
-      </div>
+    return (
+      <nav
+        aria-label="Advance to Next Tool"
+        className="mt-12 pt-6 pb-10 border-t border-black/15 flex items-center justify-between animate-editorial-fade select-none"
+      >
+        <div className="flex items-center gap-2">
+          <span className="font-mono text-[10px] uppercase font-bold text-black/40 tracking-wider">
+            {currentMod?.num} {currentMod?.title} &middot; END OF TOOL
+          </span>
+        </div>
 
-      {nextModule ? (
         <button
-          onClick={() => setActiveModule(nextModule.key)}
-          className="py-1.5 px-3 sm:px-4 bg-black hover:bg-zinc-800 text-white font-mono text-xs uppercase font-bold flex items-center gap-2 cursor-pointer transition-colors shadow-[2px_2px_0px_#000]"
-          title={`Go to next tool: ${nextModule.num} ${nextModule.title}`}
+          onClick={() => {
+            setActiveModule(nextModule.key);
+            if (activeToolScrollRef.current) {
+              activeToolScrollRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+          }}
+          className="group flex items-center gap-2.5 p-1 cursor-pointer transition-all"
+          title={`Next Tool: ${nextModule.num} ${nextModule.title}`}
+          aria-label={`Next Tool: ${nextModule.num} ${nextModule.title}`}
         >
-          <span>NEXT: {nextModule.num} {nextModule.title}</span>
-          <ArrowRight className="w-3.5 h-3.5" />
+          <span className="font-mono text-[11px] uppercase font-bold text-[#722F37] group-hover:text-[#58111A] tracking-wider transition-colors hidden sm:inline">
+            NEXT: {nextModule.num} {nextModule.title}
+          </span>
+          <div className="w-8 h-8 rounded-full bg-[#722F37] hover:bg-[#58111A] text-white flex items-center justify-center shadow-[2px_2px_0px_#000] border border-black transition-all group-hover:scale-110 group-hover:translate-x-0.5">
+            <ArrowRight className="w-4 h-4 text-white" />
+          </div>
         </button>
-      ) : (
-        <span className="py-1 px-2.5 bg-[#2D7A4C]/15 border border-[#2D7A4C] text-[#2D7A4C] font-mono text-[10px] uppercase font-bold flex items-center gap-1">
-          <CheckCircle2 className="w-3 h-3" />
-          <span>ALL TOOLS REVIEWED</span>
-        </span>
-      )}
-    </aside>
-  );
+      </nav>
+    );
+  };
 
   // -----------------------------------------------------------------
   // WEB VIEW (DESKTOP): TOOLS ON LEFT COLUMN, ACTIVE TOOL IN THE MIDDLE
@@ -1098,12 +1102,17 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
               </button>
               {nextModule && (
                 <button
-                  onClick={() => setActiveModule(nextModule.key)}
-                  className="px-2.5 py-1 bg-black text-white hover:bg-zinc-800 font-mono text-[10px] font-bold uppercase border border-black transition-colors flex items-center gap-1.5 cursor-pointer shadow-[1px_1px_0px_#000]"
+                  onClick={() => {
+                    setActiveModule(nextModule.key);
+                    if (activeToolScrollRef.current) {
+                      activeToolScrollRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                  }}
+                  className="w-7 h-7 rounded-full bg-[#722F37] hover:bg-[#58111A] text-white flex items-center justify-center shadow-[1px_1px_0px_#000] border border-black cursor-pointer transition-all hover:scale-105"
                   title={`Next Tool: ${nextModule.num} ${nextModule.title}`}
+                  aria-label={`Next Tool: ${nextModule.num} ${nextModule.title}`}
                 >
-                  <span>NEXT: {nextModule.num} {nextModule.title}</span>
-                  <ArrowRight className="w-3 h-3 text-white" />
+                  <ArrowRight className="w-3.5 h-3.5 text-white" />
                 </button>
               )}
               {workspace?.sensitive_lock_enabled && isSensitiveUnlocked && (
@@ -1127,13 +1136,11 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
           </div>
 
           {/* Active Tool Component View */}
-          <div className="flex-1 p-4 lg:p-6 overflow-y-auto">
+          <div ref={activeToolScrollRef} className="flex-1 p-4 lg:p-6 overflow-y-auto">
             {renderActiveTool()}
+            {renderEndOfToolNavigation()}
           </div>
         </section>
-
-        {/* Quick Corner Navigation Dock */}
-        {renderQuickNavCorner()}
 
         {/* Shared Workspace Modals */}
         {renderSharedModals()}
@@ -1175,12 +1182,10 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
         </div>
 
         {/* Dedicated Tool View */}
-        <div className="flex-1">
+        <div ref={activeToolScrollRef} className="flex-1 overflow-y-auto">
           {renderActiveTool()}
+          {renderEndOfToolNavigation()}
         </div>
-
-        {/* Quick Corner Navigation Dock */}
-        {renderQuickNavCorner()}
 
         {/* Shared Workspace Modals */}
         {renderSharedModals()}
