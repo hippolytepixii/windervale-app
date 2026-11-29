@@ -2218,7 +2218,6 @@ app.post('/api/projects/:projectId/evaluations', authenticate, requireProjectAcc
   logActivity(req.params.projectId, '11_OUTCOME', 'Project post-mortem reflection saved', 'Lessons learned documented', req.user!.id, req.user!.name);
   return res.json({ success: true });
 });
-});
 
 // -------------------------------------------------------------
 // MODULE 04: BUILD (Pipeline, Tasks & Execution)
