@@ -40,9 +40,9 @@ export type ModuleKey =
   | '01_CREW'
   | '02_RIGHTS'
   | '03_AGREEMENT'
-  | '04_BUILD'
-  | '05_STUDIO'
-  | '06_CAPTURE'
+  | '04_CAPTURE'
+  | '05_BUILD'
+  | '06_STUDIO'
   | '07_MILESTONES'
   | '08_MONEY'
   | '09_DISTRIBUTION'
@@ -63,9 +63,9 @@ const MODULES: { key: ModuleKey; num: string; title: string; subtitle: string; i
   { key: '01_CREW', num: '01', title: 'CREW', subtitle: 'Collaborator roster & roles' },
   { key: '02_RIGHTS', num: '02', title: 'RIGHTS', subtitle: 'Ownership, licensing & revenue splits', isSensitive: true },
   { key: '03_AGREEMENT', num: '03', title: 'AGREEMENT', subtitle: 'Covenants & digital confirmations', isSensitive: true },
-  { key: '04_BUILD', num: '04', title: 'BUILD', subtitle: 'Creative pipeline & deliverables' },
-  { key: '05_STUDIO', num: '05', title: 'STUDIO', subtitle: 'Assets, scripts & media' },
-  { key: '06_CAPTURE', num: '06', title: 'CAPTURE', subtitle: 'Fragments, notes & references' },
+  { key: '04_CAPTURE', num: '04', title: 'CAPTURE', subtitle: 'Fragments, notes & references' },
+  { key: '05_BUILD', num: '05', title: 'BUILD', subtitle: 'Creative pipeline & deliverables' },
+  { key: '06_STUDIO', num: '06', title: 'STUDIO', subtitle: 'Assets, scripts & media' },
   { key: '07_MILESTONES', num: '07', title: 'MILESTONES', subtitle: 'Major gates & approval states' },
   { key: '08_MONEY', num: '08', title: 'MONEY', subtitle: 'Budgets, recoupment & waterfall math', isSensitive: true },
   { key: '09_DISTRIBUTION', num: '09', title: 'DISTRIBUTION', subtitle: 'Release, festivals, licensing & audience', isSensitive: true },
@@ -397,7 +397,17 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
             onRefreshProject={loadProject}
           />
         );
-      case '04_BUILD':
+      case '04_CAPTURE':
+        return (
+          <CaptureTool
+            projectId={projectId}
+            members={members}
+            userRole={userRole}
+            onEnterFocus={() => {}}
+            isFocusMode={true}
+          />
+        );
+      case '05_BUILD':
         return (
           <BuildTool
             projectId={projectId}
@@ -409,19 +419,9 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
             onOpenAgreement={() => setActiveModule('03_AGREEMENT')}
           />
         );
-      case '05_STUDIO':
+      case '06_STUDIO':
         return (
           <StudioTool
-            projectId={projectId}
-            members={members}
-            userRole={userRole}
-            onEnterFocus={() => {}}
-            isFocusMode={true}
-          />
-        );
-      case '06_CAPTURE':
-        return (
-          <CaptureTool
             projectId={projectId}
             members={members}
             userRole={userRole}

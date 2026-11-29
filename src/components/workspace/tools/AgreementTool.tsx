@@ -71,6 +71,16 @@ export const AgreementTool: React.FC<ToolProps> = ({
   const [participantInput, setParticipantInput] = useState('');
   const [effectiveDate, setEffectiveDate] = useState(new Date().toISOString().split('T')[0]);
 
+  // Edit states
+  const [editModal, setEditModal] = useState(false);
+  const [editingAgreement, setEditingAgreement] = useState<AgreementItem | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editTerms, setEditTerms] = useState('');
+  const [editEffectiveDate, setEditEffectiveDate] = useState('');
+  const [editParticipants, setEditParticipants] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+
   useEffect(() => {
     loadData();
   }, [projectId]);
@@ -115,6 +125,46 @@ export const AgreementTool: React.FC<ToolProps> = ({
       onRefreshProject?.();
     } catch (err) {
       console.error(err);
+    }
+  };
+
+  const handleStartEdit = (agr: AgreementItem) => {
+    setEditingAgreement(agr);
+    setEditTitle(agr.title);
+    setEditTerms(agr.terms);
+    setEditEffectiveDate(agr.effective_date || new Date().toISOString().split('T')[0]);
+    setEditParticipants(agr.participants?.join(', ') || '');
+    setEditError(null);
+    setEditModal(true);
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingAgreement || !editTitle.trim() || !editTerms.trim()) return;
+
+    setSavingEdit(true);
+    setEditError(null);
+
+    const parts = editParticipants
+      ? editParticipants.split(',').map((p) => p.trim()).filter(Boolean)
+      : editingAgreement.participants || [];
+
+    try {
+      await api.updateAgreement(projectId, editingAgreement.id, {
+        title: editTitle.trim(),
+        terms: editTerms.trim(),
+        effective_date: editEffectiveDate,
+        participants: parts
+      });
+      setEditModal(false);
+      setEditingAgreement(null);
+      await loadData();
+      onRefreshProject?.();
+    } catch (err: any) {
+      console.error('Failed to update agreement:', err);
+      setEditError(err.message || 'Failed to update covenant');
+    } finally {
+      setSavingEdit(false);
     }
   };
 
@@ -360,6 +410,17 @@ export const AgreementTool: React.FC<ToolProps> = ({
                     <span>Export</span>
                   </button>
 
+                  {userRole !== 'viewer' && (
+                    <button
+                      onClick={() => handleStartEdit(agr)}
+                      className="px-3 py-1.5 bg-white hover:bg-black hover:text-white text-black font-mono text-xs uppercase font-bold border border-black cursor-pointer transition-colors flex items-center gap-1.5 shadow-[1px_1px_0px_#000]"
+                      title="Edit Covenant Title, Date & Terms"
+                    >
+                      <PenTool className="w-3.5 h-3.5" />
+                      <span>EDIT COVENANT</span>
+                    </button>
+                  )}
+
                   {userRole === 'owner' && (
                     <button
                       onClick={() => handleDelete(agr.id)}
@@ -370,6 +431,20 @@ export const AgreementTool: React.FC<ToolProps> = ({
                     </button>
                   )}
                 </div>
+              </div>
+
+              {/* Terms Body Header with quick edit */}
+              <div className="flex items-center justify-between text-[10px] font-mono font-bold text-black/60 uppercase pt-1">
+                <span>COVENANT ARTICLES &amp; TERMS</span>
+                {userRole !== 'viewer' && (
+                  <button
+                    onClick={() => handleStartEdit(agr)}
+                    className="text-black hover:underline cursor-pointer flex items-center gap-1 font-bold"
+                  >
+                    <PenTool className="w-3 h-3" />
+                    <span>Edit Articles &rarr;</span>
+                  </button>
+                )}
               </div>
 
               {/* Terms Body */}
@@ -479,6 +554,109 @@ export const AgreementTool: React.FC<ToolProps> = ({
                   className="btn-editorial text-xs px-5 py-2 cursor-pointer font-bold"
                 >
                   PUBLISH COVENANT
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* EDIT COVENANT MODAL */}
+      {editModal && editingAgreement && (
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+          <div className="w-full max-w-2xl bg-[#fbf6f0] border-[2.5px] border-black p-6 space-y-4 shadow-[4px_4px_0px_0px_#000] max-h-[90vh] flex flex-col">
+            <div className="flex items-center justify-between border-b-[2px] border-black pb-3 shrink-0">
+              <div>
+                <span className="font-mono text-[10px] text-black font-bold uppercase tracking-widest">
+                  COVENANT AMENDMENT &amp; EDITING
+                </span>
+                <h3 className="font-fun font-bold text-xl text-black">
+                  Edit Project Covenant Charter
+                </h3>
+              </div>
+              <button
+                onClick={() => setEditModal(false)}
+                className="p-1 hover:bg-black hover:text-white border border-black cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {editError && (
+              <div className="p-2.5 bg-black text-white font-mono text-xs flex items-center gap-2 shrink-0">
+                <AlertTriangle className="w-3.5 h-3.5 text-[#C84B31] shrink-0" />
+                <span>{editError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSaveEdit} className="space-y-4 flex-1 overflow-y-auto pr-1">
+              <div>
+                <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                  Covenant Title *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  className="w-full p-2.5 bg-white border-[2px] border-black font-fun text-sm text-black focus:outline-none"
+                  placeholder="e.g. Master Production Covenant &amp; Mutual Consensus Charter"
+                />
+              </div>
+
+              <div>
+                <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                  Effective Date
+                </label>
+                <input
+                  type="date"
+                  value={editEffectiveDate}
+                  onChange={(e) => setEditEffectiveDate(e.target.value)}
+                  className="w-full p-2.5 bg-white border-[2px] border-black font-mono text-sm text-black focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                  Covenant Terms, Articles &amp; Clauses *
+                </label>
+                <textarea
+                  rows={12}
+                  required
+                  value={editTerms}
+                  onChange={(e) => setEditTerms(e.target.value)}
+                  className="w-full p-3 bg-white border-[2px] border-black font-mono text-xs text-black focus:outline-none leading-relaxed"
+                  placeholder="Enter or modify covenant articles and clauses..."
+                />
+              </div>
+
+              <div>
+                <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                  Participants (Comma Separated)
+                </label>
+                <input
+                  type="text"
+                  value={editParticipants}
+                  onChange={(e) => setEditParticipants(e.target.value)}
+                  className="w-full p-2 bg-white border-[1.5px] border-black font-mono text-xs text-black focus:outline-none"
+                  placeholder="e.g. Collaborator A, Collaborator B"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-black/15 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setEditModal(false)}
+                  className="px-4 py-2 border-[2px] border-black font-mono text-xs uppercase font-bold text-black hover:bg-white cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEdit}
+                  className="btn-editorial text-xs px-5 py-2 cursor-pointer font-bold disabled:opacity-50"
+                >
+                  {savingEdit ? 'SAVING CHANGES...' : 'SAVE COVENANT CHANGES'}
                 </button>
               </div>
             </form>

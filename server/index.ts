@@ -2638,7 +2638,7 @@ app.post('/api/projects/:projectId/workspace/agreements', authenticate, requireP
   });
 });
 
-app.put('/api/projects/:projectId/workspace/agreements/:id', authenticate, requireProjectAccess('owner'), (req: AuthRequest, res: Response) => {
+app.put('/api/projects/:projectId/workspace/agreements/:id', authenticate, requireProjectAccess('member'), (req: AuthRequest, res: Response) => {
   const { title, terms, participants, status, effective_date, expiry_date, notes, rights_covered, ownership_terms, revenue_terms } = req.body;
   db.prepare(`
     UPDATE agreements SET
@@ -2661,6 +2661,17 @@ app.put('/api/projects/:projectId/workspace/agreements/:id', authenticate, requi
   );
 
   const updated = db.prepare('SELECT * FROM agreements WHERE id = ?').get(req.params.id) as any;
+  if (updated) {
+    logActivity(
+      req.params.projectId,
+      '03_AGREEMENT',
+      `Covenant "${updated.title}" updated`,
+      `Terms & articles amended by ${req.user?.name || 'Project Member'}`,
+      req.user?.id,
+      req.user?.name
+    );
+  }
+
   return res.json({
     agreement: {
       ...updated,
