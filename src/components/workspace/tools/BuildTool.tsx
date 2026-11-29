@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { WorkspaceTask, ProjectMember, DecisionItem } from '../../../types';
 import { api } from '../../../services/api';
-import { Plus, Check, Clock, AlertCircle, Trash2, Calendar, User, Maximize2, Scale, X } from 'lucide-react';
+import { Plus, Check, Clock, AlertCircle, Trash2, Calendar, User, Maximize2, Scale, X, Columns, List, Package, CheckSquare, ExternalLink, FileText, ChevronRight, ChevronLeft } from 'lucide-react';
 
 interface ToolProps {
   projectId: string;
@@ -17,7 +17,8 @@ interface ToolProps {
 export const BuildTool: React.FC<ToolProps> = ({
   projectId, members, userRole, onEnterFocus, isFocusMode, isCovenantSigned, onOpenAgreement
 }) => {
-  const [activeTab, setActiveTab] = useState<'tasks' | 'decisions'>('tasks');
+  const [activeTab, setActiveTab] = useState<'tasks' | 'deliverables' | 'decisions'>('tasks');
+  const [taskViewMode, setTaskViewMode] = useState<'list' | 'kanban'>('list');
 
   // Tasks state
   const [tasks, setTasks] = useState<WorkspaceTask[]>([]);
@@ -31,6 +32,18 @@ export const BuildTool: React.FC<ToolProps> = ({
   const [assigneeId, setAssigneeId] = useState('');
   const [priority, setPriority] = useState<'standard' | 'urgent'>('standard');
   const [deadline, setDeadline] = useState('');
+
+  // Deliverables state
+  const [deliverables, setDeliverables] = useState<any[]>([]);
+  const [loadingDeliverables, setLoadingDeliverables] = useState(false);
+  const [createDeliverableModal, setCreateDeliverableModal] = useState(false);
+  const [delTitle, setDelTitle] = useState('');
+  const [delDescription, setDelDescription] = useState('');
+  const [delStage, setDelStage] = useState('production');
+  const [delFormat, setDelFormat] = useState('4K Master File');
+  const [delAssignedTo, setDelAssignedTo] = useState('');
+  const [delDueDate, setDelDueDate] = useState('');
+  const [delFileUrl, setDelFileUrl] = useState('');
 
   // Decisions state
   const [decisions, setDecisions] = useState<DecisionItem[]>([]);
@@ -48,7 +61,65 @@ export const BuildTool: React.FC<ToolProps> = ({
   useEffect(() => {
     loadTasks();
     loadDecisions();
+    loadDeliverables();
   }, [projectId]);
+
+  const loadDeliverables = async () => {
+    setLoadingDeliverables(true);
+    try {
+      const data = await api.getDeliverables(projectId);
+      setDeliverables(data.deliverables || []);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoadingDeliverables(false);
+    }
+  };
+
+  const handleCreateDeliverable = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!delTitle.trim()) return;
+    try {
+      await api.createDeliverable(projectId, {
+        title: delTitle.trim(),
+        description: delDescription,
+        stage: delStage,
+        deliverable_format: delFormat,
+        assigned_to: delAssignedTo,
+        due_date: delDueDate,
+        file_url: delFileUrl,
+        status: 'draft'
+      });
+      setDelTitle('');
+      setDelDescription('');
+      setDelFileUrl('');
+      setDelDueDate('');
+      setCreateDeliverableModal(false);
+      loadDeliverables();
+    } catch (err: any) {
+      alert(err.message || 'Failed to create deliverable');
+    }
+  };
+
+  const handleDeliverableStatus = async (id: string, currentStatus: string) => {
+    const next = currentStatus === 'draft' ? 'in_review' : currentStatus === 'in_review' ? 'approved' : 'draft';
+    try {
+      await api.updateDeliverable(projectId, id, { status: next });
+      loadDeliverables();
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleDeleteDeliverable = async (id: string) => {
+    if (!confirm('Remove this production deliverable?')) return;
+    try {
+      await api.deleteDeliverable(projectId, id);
+      loadDeliverables();
+    } catch (err) {
+      console.error(err);
+    }
+  };
 
   const loadTasks = async () => {
     setLoadingTasks(true);
@@ -171,7 +242,7 @@ export const BuildTool: React.FC<ToolProps> = ({
             <span className="font-mono text-[10px] text-black/60 font-bold uppercase">CREATIVE PIPELINE &amp; DELIVERABLES</span>
           </div>
           <h2 className="font-display font-black text-2xl sm:text-3xl text-black mt-1">
-            {activeTab === 'tasks' ? 'WORK ITEMS & TASKS' : 'PROJECT DECISIONS'}
+            {activeTab === 'tasks' ? 'WORK ITEMS & TASKS' : activeTab === 'deliverables' ? 'PRODUCTION DELIVERABLES' : 'PROJECT DECISIONS'}
           </h2>
         </div>
 
@@ -184,6 +255,14 @@ export const BuildTool: React.FC<ToolProps> = ({
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>+ ADD TASK</span>
+              </button>
+            ) : activeTab === 'deliverables' ? (
+              <button
+                onClick={() => setCreateDeliverableModal(true)}
+                className="btn-editorial text-xs px-4 py-2 flex items-center gap-1.5"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>+ ADD DELIVERABLE</span>
               </button>
             ) : (
               <button
@@ -209,11 +288,11 @@ export const BuildTool: React.FC<ToolProps> = ({
         </div>
       </div>
 
-      {/* Primary Sub-Navigation Tabs: Tasks vs Decisions */}
-      <div className="flex items-center gap-2 border-b-[2px] border-black pb-3">
+      {/* Primary Sub-Navigation Tabs: Tasks vs Deliverables vs Decisions */}
+      <div className="flex items-center gap-2 border-b-[2px] border-black pb-3 overflow-x-auto">
         <button
           onClick={() => setActiveTab('tasks')}
-          className={`px-4 py-1.5 text-xs font-mono font-bold uppercase transition-all ${
+          className={`px-4 py-1.5 text-xs font-mono font-bold uppercase transition-all whitespace-nowrap cursor-pointer ${
             activeTab === 'tasks'
               ? 'bg-black text-white border-[2px] border-black'
               : 'bg-[#fbf6f0] text-black border-[2px] border-black/30 hover:border-black'
@@ -223,10 +302,23 @@ export const BuildTool: React.FC<ToolProps> = ({
         </button>
         <button
           onClick={() => {
+            setActiveTab('deliverables');
+            loadDeliverables();
+          }}
+          className={`px-4 py-1.5 text-xs font-mono font-bold uppercase transition-all whitespace-nowrap cursor-pointer ${
+            activeTab === 'deliverables'
+              ? 'bg-black text-white border-[2px] border-black'
+              : 'bg-[#fbf6f0] text-black border-[2px] border-black/30 hover:border-black'
+          }`}
+        >
+          Deliverables ({deliverables.length})
+        </button>
+        <button
+          onClick={() => {
             setActiveTab('decisions');
             loadDecisions();
           }}
-          className={`px-4 py-1.5 text-xs font-mono font-bold uppercase transition-all ${
+          className={`px-4 py-1.5 text-xs font-mono font-bold uppercase transition-all whitespace-nowrap cursor-pointer ${
             activeTab === 'decisions'
               ? 'bg-black text-white border-[2px] border-black'
               : 'bg-[#fbf6f0] text-black border-[2px] border-black/30 hover:border-black'
@@ -287,52 +379,208 @@ export const BuildTool: React.FC<ToolProps> = ({
             </div>
           </div>
 
-          {/* Filter Tabs */}
-          <div className="flex items-center gap-2 border-b-[2px] border-black/15 pb-2">
-            <button
-              onClick={() => setFilterStatus('ALL')}
-              className={`font-mono text-xs px-3 py-1 border transition-all ${
-                filterStatus === 'ALL'
-                  ? 'border-black bg-black text-white font-bold'
-                  : 'border-black/30 text-black/60 hover:text-black hover:border-black'
-              }`}
-            >
-              ALL [{tasks.length}]
-            </button>
-            <button
-              onClick={() => setFilterStatus('todo')}
-              className={`font-mono text-xs px-3 py-1 border transition-all ${
-                filterStatus === 'todo'
-                  ? 'border-black bg-black text-white font-bold'
-                  : 'border-black/30 text-black/60 hover:text-black hover:border-black'
-              }`}
-            >
-              TO-DO [{counts.todo}]
-            </button>
-            <button
-              onClick={() => setFilterStatus('in_progress')}
-              className={`font-mono text-xs px-3 py-1 border transition-all ${
-                filterStatus === 'in_progress'
-                  ? 'border-black bg-black text-white font-bold'
-                  : 'border-black/30 text-black/60 hover:text-black hover:border-black'
-              }`}
-            >
-              IN PROGRESS [{counts.in_progress}]
-            </button>
-            <button
-              onClick={() => setFilterStatus('completed')}
-              className={`font-mono text-xs px-3 py-1 border transition-all ${
-                filterStatus === 'completed'
-                  ? 'border-black bg-black text-white font-bold'
-                  : 'border-black/30 text-black/60 hover:text-black hover:border-black'
-              }`}
-            >
-              COMPLETED [{counts.completed}]
-            </button>
+          {/* Filter & View Switcher */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b-[2px] border-black/15 pb-2">
+            <div className="flex items-center gap-2 overflow-x-auto">
+              <button
+                onClick={() => setFilterStatus('ALL')}
+                className={`font-mono text-xs px-3 py-1 border transition-all ${
+                  filterStatus === 'ALL'
+                    ? 'border-black bg-black text-white font-bold'
+                    : 'border-black/30 text-black/60 hover:text-black hover:border-black'
+                }`}
+              >
+                ALL [{tasks.length}]
+              </button>
+              <button
+                onClick={() => setFilterStatus('todo')}
+                className={`font-mono text-xs px-3 py-1 border transition-all ${
+                  filterStatus === 'todo'
+                    ? 'border-black bg-black text-white font-bold'
+                    : 'border-black/30 text-black/60 hover:text-black hover:border-black'
+                }`}
+              >
+                TO-DO [{counts.todo}]
+              </button>
+              <button
+                onClick={() => setFilterStatus('in_progress')}
+                className={`font-mono text-xs px-3 py-1 border transition-all ${
+                  filterStatus === 'in_progress'
+                    ? 'border-black bg-black text-white font-bold'
+                    : 'border-black/30 text-black/60 hover:text-black hover:border-black'
+                }`}
+              >
+                IN PROGRESS [{counts.in_progress}]
+              </button>
+              <button
+                onClick={() => setFilterStatus('completed')}
+                className={`font-mono text-xs px-3 py-1 border transition-all ${
+                  filterStatus === 'completed'
+                    ? 'border-black bg-black text-white font-bold'
+                    : 'border-black/30 text-black/60 hover:text-black hover:border-black'
+                }`}
+              >
+                COMPLETED [{counts.completed}]
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1 border border-black/30 bg-[#fbf6f0] p-0.5">
+              <button
+                onClick={() => setTaskViewMode('list')}
+                className={`px-2 py-1 font-mono text-[10px] uppercase font-bold flex items-center gap-1 transition-colors cursor-pointer ${
+                  taskViewMode === 'list' ? 'bg-black text-white' : 'text-black hover:bg-black/5'
+                }`}
+              >
+                <List className="w-3 h-3" />
+                <span>LIST</span>
+              </button>
+              <button
+                onClick={() => setTaskViewMode('kanban')}
+                className={`px-2 py-1 font-mono text-[10px] uppercase font-bold flex items-center gap-1 transition-colors cursor-pointer ${
+                  taskViewMode === 'kanban' ? 'bg-black text-white' : 'text-black hover:bg-black/5'
+                }`}
+              >
+                <Columns className="w-3 h-3" />
+                <span>KANBAN</span>
+              </button>
+            </div>
           </div>
 
-          {/* Task List */}
-          {loadingTasks ? (
+          {/* Kanban vs List Task View */}
+          {taskViewMode === 'kanban' ? (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+              {/* TO-DO COLUMN */}
+              <div className="bg-[#fbf6f0] border-[2px] border-black p-3.5 shadow-[2px_2px_0px_#000] space-y-3">
+                <div className="flex items-center justify-between border-b border-black/15 pb-2">
+                  <span className="font-mono text-xs uppercase font-bold text-black flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-black/40" />
+                    <span>TO-DO</span>
+                  </span>
+                  <span className="font-mono text-[10px] font-bold text-black px-1.5 py-0.2 bg-white border border-black">
+                    {counts.todo}
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  {tasks.filter(t => t.status === 'todo').map(t => (
+                    <div key={t.id} className="p-3 bg-white border border-black shadow-[1px_1px_0px_#000] space-y-2">
+                      <div className="flex items-start justify-between gap-1">
+                        <span className="font-fun font-bold text-xs text-black">{t.title}</span>
+                        {t.priority === 'urgent' && (
+                          <span className="font-mono text-[8px] bg-[#C84B31] text-white px-1 py-0.2 font-bold uppercase">
+                            URGENT
+                          </span>
+                        )}
+                      </div>
+                      {t.description && <p className="font-fun text-[11px] text-black/75 line-clamp-2">{t.description}</p>}
+                      <div className="pt-2 border-t border-black/10 flex items-center justify-between font-mono text-[9px] text-black/60">
+                        <span>{t.assignee_name || 'Unassigned'}</span>
+                        <button
+                          onClick={() => handleStatusChange(t.id, t.status)}
+                          className="px-2 py-0.5 bg-black text-white hover:bg-black/80 font-bold uppercase text-[9px] flex items-center gap-1 cursor-pointer"
+                          title="Move to In Progress"
+                        >
+                          <span>START</span>
+                          <ChevronRight className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  {counts.todo === 0 && (
+                    <p className="font-fun italic text-xs text-black/50 text-center py-4">No tasks in queue.</p>
+                  )}
+                </div>
+              </div>
+
+              {/* IN PROGRESS COLUMN */}
+              <div className="bg-[#fbf6f0] border-[2px] border-black p-3.5 shadow-[2px_2px_0px_#000] space-y-3">
+                <div className="flex items-center justify-between border-b border-black/15 pb-2">
+                  <span className="font-mono text-xs uppercase font-bold text-black flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#C84B31] animate-pulse" />
+                    <span>IN PROGRESS</span>
+                  </span>
+                  <span className="font-mono text-[10px] font-bold text-black px-1.5 py-0.2 bg-white border border-black">
+                    {counts.in_progress}
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  {tasks.filter(t => t.status === 'in_progress').map(t => (
+                    <div key={t.id} className="p-3 bg-white border border-black shadow-[1px_1px_0px_#000] space-y-2">
+                      <div className="flex items-start justify-between gap-1">
+                        <span className="font-fun font-bold text-xs text-black">{t.title}</span>
+                        {t.priority === 'urgent' && (
+                          <span className="font-mono text-[8px] bg-[#C84B31] text-white px-1 py-0.2 font-bold uppercase">
+                            URGENT
+                          </span>
+                        )}
+                      </div>
+                      {t.description && <p className="font-fun text-[11px] text-black/75 line-clamp-2">{t.description}</p>}
+                      <div className="pt-2 border-t border-black/10 flex items-center justify-between font-mono text-[9px] text-black/60">
+                        <span>{t.assignee_name || 'Unassigned'}</span>
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => handleStatusChange(t.id, 'completed')}
+                            className="p-1 hover:bg-black/10 text-black border border-black/30 cursor-pointer"
+                            title="Move back to To-Do"
+                          >
+                            <ChevronLeft className="w-3 h-3" />
+                          </button>
+                          <button
+                            onClick={() => handleStatusChange(t.id, t.status)}
+                            className="px-2 py-0.5 bg-[#2D7A4C] text-white hover:bg-[#2D7A4C]/90 font-bold uppercase text-[9px] flex items-center gap-1 cursor-pointer"
+                            title="Complete task"
+                          >
+                            <span>DONE</span>
+                            <Check className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  {counts.in_progress === 0 && (
+                    <p className="font-fun italic text-xs text-black/50 text-center py-4">No active work in progress.</p>
+                  )}
+                </div>
+              </div>
+
+              {/* COMPLETED COLUMN */}
+              <div className="bg-[#fbf6f0] border-[2px] border-black p-3.5 shadow-[2px_2px_0px_#000] space-y-3">
+                <div className="flex items-center justify-between border-b border-black/15 pb-2">
+                  <span className="font-mono text-xs uppercase font-bold text-black flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#2D7A4C]" />
+                    <span>COMPLETED</span>
+                  </span>
+                  <span className="font-mono text-[10px] font-bold text-black px-1.5 py-0.2 bg-white border border-black">
+                    {counts.completed}
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  {tasks.filter(t => t.status === 'completed').map(t => (
+                    <div key={t.id} className="p-3 bg-white border border-black shadow-[1px_1px_0px_#000] space-y-2 opacity-85">
+                      <div className="flex items-start justify-between gap-1">
+                        <span className="font-fun font-bold text-xs text-black line-through">{t.title}</span>
+                      </div>
+                      <div className="pt-2 border-t border-black/10 flex items-center justify-between font-mono text-[9px] text-black/60">
+                        <span>{t.assignee_name || 'Unassigned'}</span>
+                        <button
+                          onClick={() => handleStatusChange(t.id, t.status)}
+                          className="px-2 py-0.5 border border-black hover:bg-black hover:text-white font-bold uppercase text-[9px] cursor-pointer"
+                          title="Reopen task"
+                        >
+                          REOPEN
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  {counts.completed === 0 && (
+                    <p className="font-fun italic text-xs text-black/50 text-center py-4">No completed tasks yet.</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Task List */}
+              {loadingTasks ? (
             <div className="py-12 text-center font-mono text-xs text-black/60 animate-pulse">
               LOADING WORK ITEMS...
             </div>
@@ -419,6 +667,114 @@ export const BuildTool: React.FC<ToolProps> = ({
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+            </>
+          )}
+        </div>
+      )}
+
+      {/* TAB 2: DELIVERABLES */}
+      {activeTab === 'deliverables' && (
+        <div className="space-y-4">
+          <div className="p-3 bg-[#fbf6f0] border-[2px] border-black/20 text-xs text-black/80 font-fun flex items-center justify-between">
+            <div>
+              <strong>Master Creative Deliverables:</strong> Track final outputs, formats, review stages, and official archive links across all departments.
+            </div>
+            {userRole !== 'viewer' && (
+              <button
+                onClick={() => setCreateDeliverableModal(true)}
+                className="btn-editorial text-xs px-3 py-1.5 flex items-center gap-1 cursor-pointer"
+              >
+                <Plus className="w-3 h-3" />
+                <span>+ DELIVERABLE</span>
+              </button>
+            )}
+          </div>
+
+          {loadingDeliverables ? (
+            <div className="py-12 text-center font-mono text-xs text-black/60 animate-pulse">
+              LOADING DELIVERABLES...
+            </div>
+          ) : deliverables.length === 0 ? (
+            <div className="border-[2.5px] border-dashed border-black/30 p-8 text-center space-y-3 bg-[#fbf6f0]">
+              <Package className="w-8 h-8 text-black/40 mx-auto" />
+              <p className="font-fun text-sm text-black/70">No deliverables recorded yet.</p>
+              {userRole !== 'viewer' && (
+                <button
+                  onClick={() => setCreateDeliverableModal(true)}
+                  className="btn-editorial text-xs px-4 py-1.5 cursor-pointer"
+                >
+                  + RECORD FIRST DELIVERABLE
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {deliverables.map((del) => (
+                <div key={del.id} className="p-4 bg-white border-[2px] border-black shadow-[2px_2px_0px_#000] flex flex-col justify-between space-y-3">
+                  <div>
+                    <div className="flex items-center justify-between border-b border-black/15 pb-2 mb-2">
+                      <span className="font-mono text-[9px] uppercase px-1.5 py-0.5 bg-black text-white font-bold">
+                        {del.stage || 'Production'}
+                      </span>
+                      <button
+                        onClick={() => handleDeliverableStatus(del.id, del.status)}
+                        className={`font-mono text-[9px] uppercase font-bold px-2 py-0.5 border border-black cursor-pointer ${
+                          del.status === 'approved'
+                            ? 'bg-[#2D7A4C] text-white'
+                            : del.status === 'in_review'
+                            ? 'bg-[#C84B31] text-white'
+                            : 'bg-white text-black'
+                        }`}
+                        title="Click to advance status"
+                      >
+                        {del.status === 'approved' ? 'APPROVED ✓' : del.status === 'in_review' ? 'IN REVIEW' : 'DRAFT'}
+                      </button>
+                    </div>
+
+                    <h4 className="font-fun font-bold text-base text-black">
+                      {del.title}
+                    </h4>
+                    <span className="font-mono text-[10px] text-black/60 block mt-0.5">
+                      Format: <strong>{del.deliverable_format || 'Standard'}</strong>
+                    </span>
+
+                    {del.description && (
+                      <p className="font-fun text-xs text-black/80 mt-2 leading-relaxed">
+                        {del.description}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="pt-2 border-t border-black/10 flex items-center justify-between font-mono text-[10px] text-black/60">
+                    <div className="flex items-center gap-2">
+                      {del.due_date && <span>Due: {del.due_date}</span>}
+                      {del.file_url && (
+                        <a
+                          href={del.file_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-bold text-black underline flex items-center gap-0.5"
+                        >
+                          <ExternalLink className="w-3 h-3" />
+                          <span>Asset Link</span>
+                        </a>
+                      )}
+                    </div>
+
+                    {userRole !== 'viewer' && (
+                      <button
+                        onClick={() => handleDeleteDeliverable(del.id)}
+                        className="text-black/40 hover:text-[#C84B31] p-1 cursor-pointer transition-colors"
+                        title="Delete deliverable"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -708,6 +1064,126 @@ export const BuildTool: React.FC<ToolProps> = ({
                 </button>
                 <button type="submit" className="btn-editorial text-xs px-5 py-2 cursor-pointer">
                   RECORD DECISION ↗
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* CREATE DELIVERABLE MODAL */}
+      {createDeliverableModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-lg bg-[#fbf6f0] border-[2.5px] border-black p-6 shadow-[4px_4px_0px_#000] space-y-4">
+            <div className="flex items-center justify-between border-b-[2px] border-black pb-3">
+              <div>
+                <span className="font-mono text-[10px] text-black font-bold uppercase">05 : BUILD</span>
+                <h3 className="font-fun font-bold text-lg text-black uppercase">RECORD MASTER DELIVERABLE</h3>
+              </div>
+              <button
+                onClick={() => setCreateDeliverableModal(false)}
+                className="text-black/60 hover:text-black p-1 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateDeliverable} className="space-y-4">
+              <div>
+                <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                  Deliverable Title *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={delTitle}
+                  onChange={(e) => setDelTitle(e.target.value)}
+                  placeholder="e.g. Master 4K ProRes 4444 Film, 24-bit 96kHz Stems"
+                  className="w-full bg-white border-[2px] border-black p-2.5 font-fun text-sm text-black focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                    Stage
+                  </label>
+                  <select
+                    value={delStage}
+                    onChange={(e) => setDelStage(e.target.value)}
+                    className="w-full bg-white border-[2px] border-black p-2 font-mono text-xs font-bold text-black focus:outline-none"
+                  >
+                    <option value="pre-production">Pre-Production</option>
+                    <option value="production">Production</option>
+                    <option value="post-production">Post-Production</option>
+                    <option value="final_master">Final Master</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                    Format
+                  </label>
+                  <input
+                    type="text"
+                    value={delFormat}
+                    onChange={(e) => setDelFormat(e.target.value)}
+                    placeholder="e.g. ProRes, WAV, PDF, DCP"
+                    className="w-full bg-white border-[2px] border-black p-2 font-mono text-xs text-black focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                  Description &amp; Specifications
+                </label>
+                <textarea
+                  rows={3}
+                  value={delDescription}
+                  onChange={(e) => setDelDescription(e.target.value)}
+                  placeholder="Technical specs, color space, audio channels, delivery parameters..."
+                  className="w-full bg-white border-[2px] border-black p-2.5 font-fun text-xs text-black focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                    Due Date
+                  </label>
+                  <input
+                    type="date"
+                    value={delDueDate}
+                    onChange={(e) => setDelDueDate(e.target.value)}
+                    className="w-full bg-white border-[2px] border-black p-2 font-mono text-xs text-black focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                    Asset File / Vault URL
+                  </label>
+                  <input
+                    type="text"
+                    value={delFileUrl}
+                    onChange={(e) => setDelFileUrl(e.target.value)}
+                    placeholder="https://... (Link to file or vault)"
+                    className="w-full bg-white border-[2px] border-black p-2 font-fun text-xs text-black focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-black/15">
+                <button
+                  type="button"
+                  onClick={() => setCreateDeliverableModal(false)}
+                  className="px-4 py-2 border-[2px] border-black font-mono text-xs uppercase font-bold text-black hover:bg-black/5 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="btn-editorial text-xs px-6 py-2 cursor-pointer font-bold">
+                  RECORD DELIVERABLE ↗
                 </button>
               </div>
             </form>

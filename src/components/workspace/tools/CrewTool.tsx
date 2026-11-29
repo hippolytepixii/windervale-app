@@ -14,7 +14,12 @@ import {
   FileSignature,
   DollarSign,
   Award,
-  Sparkles
+  Sparkles,
+  Send,
+  Clock,
+  Trash2,
+  UserCheck,
+  AlertCircle
 } from 'lucide-react';
 import { MonogramSeal } from '../../common/MonogramSeal';
 
@@ -87,11 +92,88 @@ export const CrewTool: React.FC<ToolProps> = ({
   const [invitingFriendId, setInvitingFriendId] = useState<string | null>(null);
   const [invitedFriendSuccessId, setInvitedFriendSuccessId] = useState<string | null>(null);
 
+  // Pending Invitations & Email Invite State
+  const [pendingInvitations, setPendingInvitations] = useState<any[]>([]);
+  const [emailInviteModal, setEmailInviteModal] = useState(false);
+  const [emailInviteEmail, setEmailInviteEmail] = useState('');
+  const [emailInviteRole, setEmailInviteRole] = useState<'owner' | 'member' | 'viewer'>('member');
+  const [emailInviteProjectRole, setEmailInviteProjectRole] = useState('Creative Collaborator');
+  const [emailInviteMessage, setEmailInviteMessage] = useState('');
+  const [sendingEmailInvite, setSendingEmailInvite] = useState(false);
+
+  // Ownership Transfer State
+  const [transferOwnershipModal, setTransferOwnershipModal] = useState(false);
+  const [targetNewOwnerId, setTargetNewOwnerId] = useState('');
+  const [transferringOwnership, setTransferringOwnership] = useState(false);
+
   useEffect(() => {
     api.getCreatives().then((data) => {
       setCreatives(data.creatives || []);
     }).catch((err) => console.error(err));
-  }, []);
+    loadInvitations();
+  }, [projectId]);
+
+  const loadInvitations = async () => {
+    try {
+      const res = await api.getInvitations(projectId);
+      if (res?.invitations) {
+        setPendingInvitations(res.invitations);
+      }
+    } catch (err) {
+      console.error('Failed to load pending invitations:', err);
+    }
+  };
+
+  const handleSendEmailInvite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!emailInviteEmail.trim()) return;
+    setSendingEmailInvite(true);
+    try {
+      await api.sendEmailInvitation(projectId, {
+        email: emailInviteEmail.trim(),
+        role: emailInviteRole,
+        project_role: emailInviteProjectRole,
+        message: emailInviteMessage
+      });
+      setEmailInviteEmail('');
+      setEmailInviteMessage('');
+      setEmailInviteModal(false);
+      loadInvitations();
+      alert(`Invitation dispatch recorded for ${emailInviteEmail}. Collaborator will appear under Pending Invitations.`);
+    } catch (err: any) {
+      alert(err.message || 'Failed to dispatch email invitation');
+    } finally {
+      setSendingEmailInvite(false);
+    }
+  };
+
+  const handleRevokeInvitation = async (invitationId: string) => {
+    if (!confirm('Revoke this pending invitation?')) return;
+    try {
+      await api.revokeInvitation(projectId, invitationId);
+      loadInvitations();
+    } catch (err: any) {
+      alert(err.message || 'Failed to revoke invitation');
+    }
+  };
+
+  const handleTransferOwnership = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!targetNewOwnerId) return;
+    const targetMember = members.find((m) => m.user_id === targetNewOwnerId || m.id === targetNewOwnerId);
+    if (!confirm(`Are you absolutely sure you want to transfer primary ownership of this project to "${targetMember?.name || 'this member'}"?\n\nThis will transfer root administrative authority to them.`)) return;
+    setTransferringOwnership(true);
+    try {
+      await api.transferOwnership(projectId, targetNewOwnerId);
+      setTransferOwnershipModal(false);
+      alert('Project ownership successfully transferred.');
+      if (onRefreshProject) onRefreshProject();
+    } catch (err: any) {
+      alert(err.message || 'Failed to transfer ownership');
+    } finally {
+      setTransferringOwnership(false);
+    }
+  };
 
   const loadFriends = async () => {
     setLoadingFriends(true);
@@ -246,11 +328,28 @@ export const CrewTool: React.FC<ToolProps> = ({
               </button>
 
               <button
+                onClick={() => setEmailInviteModal(true)}
+                className="py-2 px-3.5 bg-white hover:bg-[#f3eae4] border-[2px] border-black text-black font-mono text-xs font-bold uppercase flex items-center gap-1.5 cursor-pointer shadow-[2px_2px_0px_#000]"
+                title="Send invite link by email"
+              >
+                <Mail className="w-3.5 h-3.5 text-black" />
+                <span>+ EMAIL INVITE</span>
+              </button>
+
+              <button
                 onClick={() => setInviteModal(true)}
                 className="btn-editorial text-xs px-3.5 py-2 flex items-center gap-1.5 cursor-pointer"
               >
                 <UserPlus className="w-3.5 h-3.5" />
                 <span>+ ADD COLLABORATOR</span>
+              </button>
+
+              <button
+                onClick={() => setTransferOwnershipModal(true)}
+                className="py-2 px-3 bg-white hover:bg-[#f3eae4] border border-black font-mono text-[10px] uppercase font-bold text-black cursor-pointer"
+                title="Transfer primary workspace ownership"
+              >
+                <span>TRANSFER LEAD &rarr;</span>
               </button>
             </>
           )}
@@ -281,6 +380,118 @@ export const CrewTool: React.FC<ToolProps> = ({
           <span>Feeds into : Rights &middot; Agreement &middot; Credits &middot; Money</span>
         </div>
       </div>
+
+      {/* Role Hierarchy & Permissions Reference */}
+      <div className="border-[2px] border-black bg-white p-4 shadow-[2px_2px_0px_#000]">
+        <div className="flex items-center justify-between border-b border-black/15 pb-2 mb-2.5">
+          <span className="font-mono text-xs uppercase font-bold text-black flex items-center gap-1.5">
+            <Shield className="w-3.5 h-3.5 text-black" />
+            <span>ROLE HIERARCHY &amp; ACCESS PRIVILEGES</span>
+          </span>
+          <span className="font-mono text-[9px] uppercase text-black/50">
+            Granular Security Architecture
+          </span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+          <div className="p-2 bg-[#fbf6f0] border border-black/20">
+            <div className="flex items-center justify-between mb-1">
+              <span className="font-mono text-[10px] font-bold text-black uppercase bg-black text-white px-1.5 py-0.2">
+                OWNER / ADMIN
+              </span>
+            </div>
+            <p className="font-fun text-[11px] text-black/80">
+              Full sovereign authority. Budgets, money waterfall, rights contracts, and member governance.
+            </p>
+          </div>
+          <div className="p-2 bg-[#fbf6f0] border border-black/20">
+            <div className="flex items-center justify-between mb-1">
+              <span className="font-mono text-[10px] font-bold text-black uppercase bg-[#2D7A4C] text-white px-1.5 py-0.2">
+                EDITOR
+              </span>
+            </div>
+            <p className="font-fun text-[11px] text-black/80">
+              Can manage milestones, creative pipelines, deliverables, agreements, and team tasks.
+            </p>
+          </div>
+          <div className="p-2 bg-[#fbf6f0] border border-black/20">
+            <div className="flex items-center justify-between mb-1">
+              <span className="font-mono text-[10px] font-bold text-black uppercase bg-black/70 text-white px-1.5 py-0.2">
+                MEMBER
+              </span>
+            </div>
+            <p className="font-fun text-[11px] text-black/80">
+              Can upload media in Studio, record notes in Capture, complete assigned tasks, and discuss.
+            </p>
+          </div>
+          <div className="p-2 bg-[#fbf6f0] border border-black/20">
+            <div className="flex items-center justify-between mb-1">
+              <span className="font-mono text-[10px] font-bold text-black uppercase bg-black/20 text-black px-1.5 py-0.2">
+                VIEWER
+              </span>
+            </div>
+            <p className="font-fun text-[11px] text-black/80">
+              Read-only review permissions. Cannot see sensitive money waterfall or execute covenants.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Pending Invitations Section */}
+      {pendingInvitations.length > 0 && (
+        <div className="border-[2px] border-black bg-white p-4 shadow-[2px_2px_0px_#000]">
+          <div className="flex items-center justify-between border-b border-black/15 pb-2 mb-3">
+            <div className="flex items-center gap-2">
+              <Clock className="w-4 h-4 text-black" />
+              <h4 className="font-mono text-xs uppercase font-bold text-black">
+                PENDING COLLABORATOR INVITATIONS ({pendingInvitations.length})
+              </h4>
+            </div>
+            <span className="font-mono text-[10px] text-black/60 uppercase">
+              Awaiting Practitioner Acceptance
+            </span>
+          </div>
+
+          <div className="space-y-2">
+            {pendingInvitations.map((inv) => (
+              <div
+                key={inv.id}
+                className="p-2.5 bg-[#fbf6f0] border border-black/30 flex flex-wrap items-center justify-between gap-2"
+              >
+                <div className="flex items-center gap-3">
+                  <Mail className="w-4 h-4 text-black/60" />
+                  <div>
+                    <span className="font-fun font-bold text-sm text-black block">
+                      {inv.invited_email}
+                    </span>
+                    <div className="flex items-center gap-2 font-mono text-[9px] text-black/60">
+                      <span>Role: <strong className="uppercase text-black">{inv.role}</strong></span>
+                      <span>&middot;</span>
+                      <span>Title: <strong className="text-black">{inv.project_role || 'Collaborator'}</strong></span>
+                      <span>&middot;</span>
+                      <span>Sent: {new Date(inv.created_at).toLocaleDateString()}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[9px] px-2 py-0.5 border border-black bg-white font-bold uppercase text-black">
+                    {inv.status || 'Pending'}
+                  </span>
+                  {userRole === 'owner' && (
+                    <button
+                      onClick={() => handleRevokeInvitation(inv.id)}
+                      className="text-black/50 hover:text-[#C84B31] font-mono text-[10px] font-bold p-1 cursor-pointer transition-colors"
+                      title="Revoke invitation"
+                    >
+                      Revoke
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Crew Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -750,6 +961,175 @@ export const CrewTool: React.FC<ToolProps> = ({
                 ))}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* EMAIL INVITATION MODAL */}
+      {emailInviteModal && (
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+          <div className="w-full max-w-lg bg-[#fbf6f0] border-[2.5px] border-black p-6 space-y-4 shadow-[4px_4px_0px_0px_#000]">
+            <div className="flex items-center justify-between border-b-[2px] border-black pb-3">
+              <div className="flex items-center gap-2">
+                <Mail className="w-4 h-4 text-black" />
+                <h3 className="font-fun font-bold text-lg text-black uppercase">
+                  Invite Collaborator by Email
+                </h3>
+              </div>
+              <button
+                onClick={() => setEmailInviteModal(false)}
+                className="p-1 hover:bg-black hover:text-white border border-black cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSendEmailInvite} className="space-y-4">
+              <div>
+                <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                  Practitioner Email Address *
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={emailInviteEmail}
+                  onChange={(e) => setEmailInviteEmail(e.target.value)}
+                  className="w-full p-2.5 bg-white border-[2px] border-black font-fun text-sm text-black focus:outline-none"
+                  placeholder="collaborator@example.com"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                    Project Role *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={emailInviteProjectRole}
+                    onChange={(e) => setEmailInviteProjectRole(e.target.value)}
+                    className="w-full p-2.5 bg-white border-[2px] border-black font-fun text-sm text-black focus:outline-none"
+                    placeholder="e.g. Cinematographer, Lead Sound Designer"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                    Permission Tier
+                  </label>
+                  <select
+                    value={emailInviteRole}
+                    onChange={(e: any) => setEmailInviteRole(e.target.value)}
+                    className="w-full p-2.5 bg-white border-[2px] border-black font-mono text-xs font-bold text-black focus:outline-none"
+                  >
+                    <option value="member">Member (Can Edit / Upload)</option>
+                    <option value="viewer">Viewer (Read-Only)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                  Personal Invitation Note
+                </label>
+                <textarea
+                  rows={3}
+                  value={emailInviteMessage}
+                  onChange={(e) => setEmailInviteMessage(e.target.value)}
+                  className="w-full p-2.5 bg-white border-[2px] border-black font-fun text-sm text-black focus:outline-none"
+                  placeholder="Write a personal note about the project ethos, role expectations, or creative vision..."
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-black/15">
+                <button
+                  type="button"
+                  onClick={() => setEmailInviteModal(false)}
+                  className="px-4 py-2 border-[2px] border-black font-mono text-xs uppercase font-bold text-black hover:bg-black/5 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={sendingEmailInvite}
+                  className="btn-editorial text-xs px-6 py-2 cursor-pointer font-bold flex items-center gap-1.5"
+                >
+                  <Send className="w-3 h-3" />
+                  <span>{sendingEmailInvite ? 'DISPATCHING...' : 'SEND INVITATION'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* TRANSFER OWNERSHIP MODAL */}
+      {transferOwnershipModal && (
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+          <div className="w-full max-w-lg bg-[#fbf6f0] border-[2.5px] border-black p-6 space-y-4 shadow-[4px_4px_0px_0px_#000]">
+            <div className="flex items-center justify-between border-b-[2px] border-black pb-3">
+              <div className="flex items-center gap-2">
+                <Shield className="w-4 h-4 text-black" />
+                <h3 className="font-fun font-bold text-lg text-black uppercase">
+                  Transfer Primary Workspace Lead
+                </h3>
+              </div>
+              <button
+                onClick={() => setTransferOwnershipModal(false)}
+                className="p-1 hover:bg-black hover:text-white border border-black cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="font-fun text-xs text-black/80 leading-relaxed">
+              Transfer sovereign administration of this project workspace to another confirmed collaborator on the crew. They will assume primary lead responsibilities.
+            </p>
+
+            <form onSubmit={handleTransferOwnership} className="space-y-4">
+              <div>
+                <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                  Select New Primary Lead *
+                </label>
+                <select
+                  required
+                  value={targetNewOwnerId}
+                  onChange={(e) => setTargetNewOwnerId(e.target.value)}
+                  className="w-full p-2.5 bg-white border-[2px] border-black font-fun text-sm text-black focus:outline-none"
+                >
+                  <option value="">Select a confirmed crew collaborator...</option>
+                  {members
+                    .filter((m) => m.role !== 'owner')
+                    .map((m) => (
+                      <option key={m.id} value={m.user_id || m.id}>
+                        {m.name} ({m.email}) &mdash; {m.project_role || 'Collaborator'}
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              <div className="p-3 bg-[#fff5f5] border border-[#C84B31] text-[11px] font-mono text-[#C84B31]">
+                <strong>CAUTION:</strong> After transferring ownership, you will remain on the crew as an Editor/Member, but only the new owner will possess root administrative rights.
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-black/15">
+                <button
+                  type="button"
+                  onClick={() => setTransferOwnershipModal(false)}
+                  className="px-4 py-2 border-[2px] border-black font-mono text-xs uppercase font-bold text-black hover:bg-black/5 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={transferringOwnership || !targetNewOwnerId}
+                  className="bg-[#C84B31] text-white hover:bg-black font-mono text-xs px-6 py-2 cursor-pointer font-bold border-[2px] border-black"
+                >
+                  {transferringOwnership ? 'TRANSFERRING...' : 'CONFIRM TRANSFER'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

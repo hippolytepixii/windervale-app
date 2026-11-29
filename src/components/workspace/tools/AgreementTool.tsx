@@ -67,6 +67,9 @@ export const AgreementTool: React.FC<ToolProps> = ({
   // Form states
   const [title, setTitle] = useState('');
   const [terms, setTerms] = useState('');
+  const [templateType, setTemplateType] = useState('custom');
+  const [externalDocUrl, setExternalDocUrl] = useState('');
+  const [expirationDate, setExpirationDate] = useState('');
   const [participants, setParticipants] = useState<string[]>([]);
   const [participantInput, setParticipantInput] = useState('');
   const [effectiveDate, setEffectiveDate] = useState(new Date().toISOString().split('T')[0]);
@@ -77,9 +80,42 @@ export const AgreementTool: React.FC<ToolProps> = ({
   const [editTitle, setEditTitle] = useState('');
   const [editTerms, setEditTerms] = useState('');
   const [editEffectiveDate, setEditEffectiveDate] = useState('');
+  const [editExpirationDate, setEditExpirationDate] = useState('');
+  const [editExternalDocUrl, setEditExternalDocUrl] = useState('');
   const [editParticipants, setEditParticipants] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
+
+  const AGREEMENT_TEMPLATES: Record<string, { title: string; terms: string }> = {
+    collaboration: {
+      title: 'Master Creative Collaboration Covenant',
+      terms: `ARTICLE I: PARTIES & MUTUAL INTENT\nThe undersigned creative practitioners enter into this covenant to collaborate on the project in mutual trust and sovereign autonomy.\n\nARTICLE II: IP OWNERSHIP & RIGHTS ALLOCATION\nAll intellectual property allocations, background IP boundaries, and ownership shares conform strictly to the recorded allocations in 02 RIGHTS.\n\nARTICLE III: REVENUE WATERFALL & RECOUPMENT\nAll commercial gross receipts shall be pooled and distributed strictly according to the transparent formula and verified records in 08 MONEY.\n\nARTICLE IV: ARTISTIC INTEGRITY & DECISION PROTOCOLS\nMajor creative and aesthetic determinations require consensus between project leads and key department heads.\n\nARTICLE V: PERMANENT ATTRIBUTION & CREDITS\nAll participating contributors are guaranteed irrevocable, cinema-grade colophon credits in 10 CREDITS.\n\nARTICLE VI: EXIT, DISPUTE RESOLUTION & GOOD FAITH\nAny artistic or procedural divergence shall be resolved through peer mediation in good faith prior to external legal proceedings.`
+    },
+    confidentiality: {
+      title: 'Mutual Non-Disclosure & Confidentiality Charter',
+      terms: `ARTICLE I: CONFIDENTIAL PROJECT MATERIAL\nAll scripts, footage, rough cuts, unreleased masters, stems, visual sketches, budgets, and covenant terms constitute Proprietary Material.\n\nARTICLE II: NON-DISCLOSURE OBLIGATIONS\nRecipients agree not to disclose, leak, publish, stream, or disseminate materials without prior written consent of the Project Lead.\n\nARTICLE III: EXCLUSIONS FROM CONFIDENTIALITY\nInformation already in the public domain or independently developed without reference to project assets is excluded.\n\nARTICLE IV: TERM OF NON-DISCLOSURE\nObligations survive for a period of 2 years post-execution or until official public commercial release.`
+    },
+    licensing: {
+      title: 'Intellectual Property & Media Licensing Agreement',
+      terms: `ARTICLE I: GRANT OF LICENSE\nLicensor grants Project a non-exclusive/exclusive license to synchronize, exhibit, reproduce, and adapt the specified master asset.\n\nARTICLE II: PERMITTED TERRITORY & MEDIA\nWorldwide, all media including theatrical, streaming, broadcast, and physical exhibition.\n\nARTICLE III: COMPENSATION & ROYALTIES\nLicense fees and sync royalties conform strictly to recorded waterfall splits in 08 MONEY.\n\nARTICLE IV: WARRANTIES & INDEMNITIES\nLicensor warrants original authorship and unencumbered chain of title.`
+    },
+    work_for_hire: {
+      title: 'Commission & Work-for-Hire Assignment Covenant',
+      terms: `ARTICLE I: SCOPE OF SERVICES & COMMISSION\nContributor agrees to deliver specified services and creative deliverables as detailed in 05 BUILD.\n\nARTICLE II: ASSIGNMENT OF RIGHTS\nAll creative outputs created under this assignment are assigned to the Project, subject to agreed colophon attribution.\n\nARTICLE III: REMUNERATION & DISBURSEMENT\nContributor shall receive agreed remuneration upon delivery and acceptance of completed milestone deliverables.`
+    },
+    release: {
+      title: 'Talent, Appearance & Location Release Form',
+      terms: `ARTICLE I: GRANT OF APPEARANCE RIGHTS\nParticipant grants permission to photograph, record, reproduce, and broadcast voice, likeness, and performance.\n\nARTICLE II: NO RIGHT OF APPROVAL\nParticipant waives claims to inspect or approve finished scenes.\n\nARTICLE III: IRREVOCABLE GRANT\nThis release is perpetual, worldwide, and royalty-free for project release.`
+    }
+  };
+
+  const handleApplyTemplate = (type: string) => {
+    setTemplateType(type);
+    if (AGREEMENT_TEMPLATES[type]) {
+      setTitle(AGREEMENT_TEMPLATES[type].title);
+      setTerms(AGREEMENT_TEMPLATES[type].terms);
+    }
+  };
 
   useEffect(() => {
     loadData();
@@ -115,11 +151,17 @@ export const AgreementTool: React.FC<ToolProps> = ({
         title,
         terms,
         participants: parts,
-        effective_date: effectiveDate
+        effective_date: effectiveDate,
+        template_type: templateType,
+        external_document_url: externalDocUrl,
+        expiration_date: expirationDate
       });
       setTitle('');
       setTerms('');
       setParticipantInput('');
+      setExternalDocUrl('');
+      setExpirationDate('');
+      setTemplateType('custom');
       setCreateModal(false);
       await loadData();
       onRefreshProject?.();
@@ -133,6 +175,8 @@ export const AgreementTool: React.FC<ToolProps> = ({
     setEditTitle(agr.title);
     setEditTerms(agr.terms);
     setEditEffectiveDate(agr.effective_date || new Date().toISOString().split('T')[0]);
+    setEditExpirationDate(agr.expiration_date || '');
+    setEditExternalDocUrl(agr.external_document_url || '');
     setEditParticipants(agr.participants?.join(', ') || '');
     setEditError(null);
     setEditModal(true);
@@ -154,6 +198,8 @@ export const AgreementTool: React.FC<ToolProps> = ({
         title: editTitle.trim(),
         terms: editTerms.trim(),
         effective_date: editEffectiveDate,
+        expiration_date: editExpirationDate,
+        external_document_url: editExternalDocUrl,
         participants: parts
       });
       setEditModal(false);
@@ -503,6 +549,24 @@ export const AgreementTool: React.FC<ToolProps> = ({
             <form onSubmit={handleCreate} className="space-y-4">
               <div>
                 <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                  Choose Standard Template Preset
+                </label>
+                <select
+                  value={templateType}
+                  onChange={(e) => handleApplyTemplate(e.target.value)}
+                  className="w-full p-2.5 bg-white border-[2px] border-black font-fun text-sm text-black focus:outline-none"
+                >
+                  <option value="custom">-- Custom Covenant (Blank) --</option>
+                  <option value="collaboration">Master Creative Collaboration Covenant</option>
+                  <option value="confidentiality">Mutual Non-Disclosure &amp; Confidentiality Charter (NDA)</option>
+                  <option value="licensing">Intellectual Property &amp; Media Licensing Agreement</option>
+                  <option value="work_for_hire">Commission &amp; Work-for-Hire Assignment Covenant</option>
+                  <option value="release">Talent, Appearance &amp; Location Release Form</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
                   Covenant Title *
                 </label>
                 <input
@@ -515,15 +579,41 @@ export const AgreementTool: React.FC<ToolProps> = ({
                 />
               </div>
 
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                    Effective Date
+                  </label>
+                  <input
+                    type="date"
+                    value={effectiveDate}
+                    onChange={(e) => setEffectiveDate(e.target.value)}
+                    className="w-full p-2.5 bg-white border-[2px] border-black font-mono text-sm text-black focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                    Expiration / Term Date
+                  </label>
+                  <input
+                    type="date"
+                    value={expirationDate}
+                    onChange={(e) => setExpirationDate(e.target.value)}
+                    className="w-full p-2.5 bg-white border-[2px] border-black font-mono text-sm text-black focus:outline-none"
+                  />
+                </div>
+              </div>
+
               <div>
                 <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
-                  Effective Date
+                  External Document / PDF URL (Optional)
                 </label>
                 <input
-                  type="date"
-                  value={effectiveDate}
-                  onChange={(e) => setEffectiveDate(e.target.value)}
-                  className="w-full p-2.5 bg-white border-[2px] border-black font-mono text-sm text-black focus:outline-none"
+                  type="text"
+                  value={externalDocUrl}
+                  onChange={(e) => setExternalDocUrl(e.target.value)}
+                  className="w-full p-2.5 bg-white border-[2px] border-black font-fun text-xs text-black focus:outline-none"
+                  placeholder="https://... (Link to signed PDF, scanned executed copy or drive reference)"
                 />
               </div>
 
@@ -604,15 +694,41 @@ export const AgreementTool: React.FC<ToolProps> = ({
                 />
               </div>
 
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                    Effective Date
+                  </label>
+                  <input
+                    type="date"
+                    value={editEffectiveDate}
+                    onChange={(e) => setEditEffectiveDate(e.target.value)}
+                    className="w-full p-2.5 bg-white border-[2px] border-black font-mono text-sm text-black focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                    Expiration / Term Date
+                  </label>
+                  <input
+                    type="date"
+                    value={editExpirationDate}
+                    onChange={(e) => setEditExpirationDate(e.target.value)}
+                    className="w-full p-2.5 bg-white border-[2px] border-black font-mono text-sm text-black focus:outline-none"
+                  />
+                </div>
+              </div>
+
               <div>
                 <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
-                  Effective Date
+                  External Document / PDF URL (Optional)
                 </label>
                 <input
-                  type="date"
-                  value={editEffectiveDate}
-                  onChange={(e) => setEditEffectiveDate(e.target.value)}
-                  className="w-full p-2.5 bg-white border-[2px] border-black font-mono text-sm text-black focus:outline-none"
+                  type="text"
+                  value={editExternalDocUrl}
+                  onChange={(e) => setEditExternalDocUrl(e.target.value)}
+                  className="w-full p-2.5 bg-white border-[2px] border-black font-fun text-xs text-black focus:outline-none"
+                  placeholder="https://... (Link to signed PDF, scanned executed copy or drive reference)"
                 />
               </div>
 

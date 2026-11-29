@@ -296,6 +296,160 @@ export const api = {
     return handleResponse(res);
   },
 
+  async duplicateProject(projectId: string): Promise<{ success: boolean; project: { id: string; title: string } }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/duplicate`, {
+      method: 'POST',
+      headers: getHeaders(true),
+    });
+    return handleResponse(res);
+  },
+
+  async exportProjectSummary(projectId: string): Promise<any> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/export-summary`, {
+      headers: getHeaders(true),
+    });
+    return handleResponse(res);
+  },
+
+  async getAnnouncements(projectId: string): Promise<{ announcements: any[] }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/announcements`, {
+      headers: getHeaders(true),
+    });
+    return handleResponse(res);
+  },
+
+  async createAnnouncement(projectId: string, data: { title: string; content: string; priority?: string }): Promise<{ success: boolean; id: string }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/announcements`, {
+      method: 'POST',
+      headers: getHeaders(true),
+      body: JSON.stringify(data),
+    });
+    return handleResponse(res);
+  },
+
+  async deleteAnnouncement(projectId: string, id: string): Promise<{ success: boolean }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/announcements/${id}`, {
+      method: 'DELETE',
+      headers: getHeaders(true),
+    });
+    return handleResponse(res);
+  },
+
+  async getInvitations(projectId: string): Promise<{ invitations: any[] }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/invitations`, {
+      headers: getHeaders(true),
+    });
+    return handleResponse(res);
+  },
+
+  async sendEmailInvitation(projectId: string, data: { email: string; role?: string; projectRole?: string; contributionArea?: string }): Promise<{ success: boolean; id: string }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/invitations/email`, {
+      method: 'POST',
+      headers: getHeaders(true),
+      body: JSON.stringify(data),
+    });
+    return handleResponse(res);
+  },
+
+  async revokeInvitation(projectId: string, id: string): Promise<{ success: boolean }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/invitations/${id}`, {
+      method: 'DELETE',
+      headers: getHeaders(true),
+    });
+    return handleResponse(res);
+  },
+
+  async transferOwnership(projectId: string, newOwnerUserId: string): Promise<{ success: boolean }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/transfer-ownership`, {
+      method: 'POST',
+      headers: getHeaders(true),
+      body: JSON.stringify({ newOwnerUserId }),
+    });
+    return handleResponse(res);
+  },
+
+  async getDeliverables(projectId: string): Promise<{ deliverables: any[] }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/deliverables`, {
+      headers: getHeaders(true),
+    });
+    return handleResponse(res);
+  },
+
+  async createDeliverable(projectId: string, data: any): Promise<{ success: boolean; id: string }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/deliverables`, {
+      method: 'POST',
+      headers: getHeaders(true),
+      body: JSON.stringify(data),
+    });
+    return handleResponse(res);
+  },
+
+  async updateDeliverable(projectId: string, id: string, data: any): Promise<{ success: boolean }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/deliverables/${id}`, {
+      method: 'PUT',
+      headers: getHeaders(true),
+      body: JSON.stringify(data),
+    });
+    return handleResponse(res);
+  },
+
+  async deleteDeliverable(projectId: string, id: string): Promise<{ success: boolean }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/deliverables/${id}`, {
+      method: 'DELETE',
+      headers: getHeaders(true),
+    });
+    return handleResponse(res);
+  },
+
+  async getSubmissions(projectId: string): Promise<{ submissions: any[] }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/submissions`, {
+      headers: getHeaders(true),
+    });
+    return handleResponse(res);
+  },
+
+  async createSubmission(projectId: string, data: any): Promise<{ success: boolean; id: string }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/submissions`, {
+      method: 'POST',
+      headers: getHeaders(true),
+      body: JSON.stringify(data),
+    });
+    return handleResponse(res);
+  },
+
+  async updateSubmission(projectId: string, id: string, data: any): Promise<{ success: boolean }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/submissions/${id}`, {
+      method: 'PUT',
+      headers: getHeaders(true),
+      body: JSON.stringify(data),
+    });
+    return handleResponse(res);
+  },
+
+  async deleteSubmission(projectId: string, id: string): Promise<{ success: boolean }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/submissions/${id}`, {
+      method: 'DELETE',
+      headers: getHeaders(true),
+    });
+    return handleResponse(res);
+  },
+
+  async getEvaluation(projectId: string): Promise<{ evaluation: any }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/evaluations`, {
+      headers: getHeaders(true),
+    });
+    return handleResponse(res);
+  },
+
+  async saveEvaluation(projectId: string, data: any): Promise<{ success: boolean }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/evaluations`, {
+      method: 'POST',
+      headers: getHeaders(true),
+      body: JSON.stringify(data),
+    });
+    return handleResponse(res);
+  },
+
   // Project Members
   async getProjectMembers(projectId: string): Promise<{ members: ProjectMember[] }> {
     const res = await fetch(`${API_BASE}/projects/${projectId}/members`, {

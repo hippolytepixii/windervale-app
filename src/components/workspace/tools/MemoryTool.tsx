@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ProjectMemoryItem, DecisionItem, ProjectMember } from '../../../types';
 import { api } from '../../../services/api';
-import { Plus, Calendar, Maximize2, X, Trash2, History, Scale, User, BookOpen } from 'lucide-react';
+import { Plus, Calendar, Maximize2, X, Trash2, History, Scale, User, BookOpen, Download, Bookmark, Search } from 'lucide-react';
 
 interface ToolProps {
   projectId: string;
@@ -23,6 +23,49 @@ export const MemoryTool: React.FC<ToolProps> = ({
   const [loading, setLoading] = useState(true);
   const [activeType, setActiveType] = useState('ALL');
   const [activeDecisionCat, setActiveDecisionCat] = useState('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [pinnedIds, setPinnedIds] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem(`wv_pinned_memories_${projectId}`);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const togglePin = (id: string) => {
+    const next = pinnedIds.includes(id) ? pinnedIds.filter(x => x !== id) : [...pinnedIds, id];
+    setPinnedIds(next);
+    try {
+      localStorage.setItem(`wv_pinned_memories_${projectId}`, JSON.stringify(next));
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const handleExportArchiveDossier = () => {
+    const lines = [
+      `# WINDERVALE PROJECT MEMORY & INSTITUTIONAL ARCHIVE`,
+      `**Project ID:** ${projectId}`,
+      `**Export Date:** ${new Date().toLocaleDateString()}`,
+      `\n---\n`,
+      `## 1. PROJECT TIMELINE & HISTORICAL LOGS (${memories.length} entries)`,
+      ...memories.map(m => `### [${m.event_type.toUpperCase()}] ${m.title}\n- **Date:** ${m.event_date}\n- **Recorder:** ${m.recorder_name || 'Crew'}\n- **Summary:** ${m.summary}\n${m.full_context ? `- **Deeper Context:** ${m.full_context}\n` : ''}`),
+      `\n---\n`,
+      `## 2. DECISIONS REGISTER & RATIONALE (${decisions.length} entries)`,
+      ...decisions.map(d => `### [${d.category.toUpperCase()}] ${d.title}\n- **Date:** ${d.decision_date}\n- **Made By:** ${d.made_by || 'Team'}\n- **Context & Why:** ${d.why_context}\n${d.details ? `- **Implementation Details:** ${d.details}\n` : ''}`)
+    ];
+
+    const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `archive_chronicle_${projectId}.md`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
 
   // Modals
   const [createMemoryModal, setCreateMemoryModal] = useState(false);
@@ -129,8 +172,23 @@ export const MemoryTool: React.FC<ToolProps> = ({
     }
   };
 
-  const filteredMemories = memories.filter(m => activeType === 'ALL' || m.event_type === activeType);
-  const filteredDecisions = decisions.filter(d => activeDecisionCat === 'ALL' || d.category === activeDecisionCat);
+  const filteredMemories = memories
+    .filter(m => activeType === 'ALL' || m.event_type === activeType)
+    .filter(m => !searchQuery || m.title.toLowerCase().includes(searchQuery.toLowerCase()) || m.summary.toLowerCase().includes(searchQuery.toLowerCase()) || (m.full_context && m.full_context.toLowerCase().includes(searchQuery.toLowerCase())))
+    .sort((a, b) => {
+      const aPinned = pinnedIds.includes(a.id) ? 1 : 0;
+      const bPinned = pinnedIds.includes(b.id) ? 1 : 0;
+      return bPinned - aPinned;
+    });
+
+  const filteredDecisions = decisions
+    .filter(d => activeDecisionCat === 'ALL' || d.category === activeDecisionCat)
+    .filter(d => !searchQuery || d.title.toLowerCase().includes(searchQuery.toLowerCase()) || d.why_context.toLowerCase().includes(searchQuery.toLowerCase()) || (d.details && d.details.toLowerCase().includes(searchQuery.toLowerCase())))
+    .sort((a, b) => {
+      const aPinned = pinnedIds.includes(a.id) ? 1 : 0;
+      const bPinned = pinnedIds.includes(b.id) ? 1 : 0;
+      return bPinned - aPinned;
+    });
 
   return (
     <div className="space-y-6">
@@ -145,6 +203,17 @@ export const MemoryTool: React.FC<ToolProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {memories.length > 0 && (
+            <button
+              onClick={handleExportArchiveDossier}
+              className="btn-editorial text-xs px-3.5 py-2 flex items-center gap-1.5 cursor-pointer bg-white text-black hover:bg-black hover:text-white"
+              title="Download full project historical archive dossier"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>EXPORT ARCHIVE</span>
+            </button>
+          )}
+
           {userRole !== 'viewer' && (
             <>
               {activeTab === 'timeline' ? (
@@ -178,6 +247,26 @@ export const MemoryTool: React.FC<ToolProps> = ({
             </button>
           )}
         </div>
+      </div>
+
+      {/* Live Keyword Search across Historical Archive */}
+      <div className="relative">
+        <Search className="w-4 h-4 absolute left-3 top-3 text-black/40" />
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Search institutional memories, pivots, insights, decisions, and rationale..."
+          className="w-full pl-9 pr-8 py-2.5 bg-white border-[2px] border-black font-fun text-xs text-black placeholder:text-black/40 focus:outline-none"
+        />
+        {searchQuery && (
+          <button
+            onClick={() => setSearchQuery('')}
+            className="absolute right-3 top-3 text-black/40 hover:text-black"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
       </div>
 
       {/* Mode Sub-navigation: Timeline vs Decisions */}
@@ -268,6 +357,13 @@ export const MemoryTool: React.FC<ToolProps> = ({
                     </div>
 
                     <div className="flex items-center gap-4 font-mono text-xs text-black/60">
+                      <button
+                        onClick={() => togglePin(m.id)}
+                        className={`p-1 transition-colors cursor-pointer ${pinnedIds.includes(m.id) ? 'text-black' : 'text-black/30 hover:text-black'}`}
+                        title={pinnedIds.includes(m.id) ? 'Unpin from top' : 'Pin to top of archive'}
+                      >
+                        <Bookmark className={`w-3.5 h-3.5 ${pinnedIds.includes(m.id) ? 'fill-black' : ''}`} />
+                      </button>
                       <span className="flex items-center gap-1.5 text-black font-bold">
                         <Calendar className="w-3.5 h-3.5 text-black" />
                         {m.event_date}
@@ -367,6 +463,13 @@ export const MemoryTool: React.FC<ToolProps> = ({
                     </div>
 
                     <div className="flex items-center gap-4 font-mono text-xs text-black/60">
+                      <button
+                        onClick={() => togglePin(d.id)}
+                        className={`p-1 transition-colors cursor-pointer ${pinnedIds.includes(d.id) ? 'text-black' : 'text-black/30 hover:text-black'}`}
+                        title={pinnedIds.includes(d.id) ? 'Unpin from top' : 'Pin to top of decisions'}
+                      >
+                        <Bookmark className={`w-3.5 h-3.5 ${pinnedIds.includes(d.id) ? 'fill-black' : ''}`} />
+                      </button>
                       <span className="flex items-center gap-1.5 text-black font-bold">
                         <Calendar className="w-3.5 h-3.5 text-black" />
                         {d.decision_date}

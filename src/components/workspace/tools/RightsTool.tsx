@@ -96,6 +96,10 @@ export const RightsTool: React.FC<ToolProps> = ({
   const [licensingSplit, setLicensingSplit] = useState('50');
   const [rightsDetails, setRightsDetails] = useState('');
   const [notes, setNotes] = useState('');
+  const [ipClassification, setIpClassification] = useState<'new_work' | 'background' | 'third_party_licensed'>('new_work');
+  const [sourceAttribution, setSourceAttribution] = useState('');
+  const [externalLicenseUrl, setExternalLicenseUrl] = useState('');
+  const [licenseExpiryDate, setLicenseExpiryDate] = useState('');
 
   useEffect(() => {
     loadRights();
@@ -159,6 +163,39 @@ export const RightsTool: React.FC<ToolProps> = ({
     URL.revokeObjectURL(url);
   };
 
+  const handleExportRightsDossier = () => {
+    if (rights.length === 0) return;
+    let dossier = `# WINDERVALE PROJECT RIGHTS DOSSIER & IP REGISTER\n`;
+    dossier += `Project ID: ${projectId}\n`;
+    dossier += `Generated: ${new Date().toISOString()}\n`;
+    dossier += `Total Equity Recorded: ${totalPercentage}%\n\n`;
+    dossier += `============================================================\n\n`;
+    rights.forEach((r, idx) => {
+      dossier += `[ENTRY 0${idx + 1}] ${r.asset_name || 'Creative Asset'} (${r.asset_type || 'Unspecified'})\n`;
+      dossier += `Contributor: ${r.contributor_name} (${r.role})\n`;
+      dossier += `IP Ownership: ${r.ownership_percentage}%\n`;
+      dossier += `Classification: ${r.ip_classification || (r.is_background_ip ? 'Background IP' : 'New Project Work')}\n`;
+      if (r.source_attribution) dossier += `Attribution/Licensor: ${r.source_attribution}\n`;
+      if (r.external_license_url) dossier += `License Document URL: ${r.external_license_url}\n`;
+      if (r.license_expiry_date) dossier += `Expiration Date: ${r.license_expiry_date}\n`;
+      dossier += `Territory: ${r.territory || 'Worldwide'} | Duration: ${r.duration || 'Perpetual'} | ${r.exclusivity || 'non-exclusive'}\n`;
+      dossier += `Permissions: ${(r.permissions || []).join(', ')}\n`;
+      dossier += `Commercial Revenue Splits: Streaming ${r.revenue_splits?.streaming ?? 0}%, Sync ${r.revenue_splits?.sync ?? 0}%, Licensing ${r.revenue_splits?.licensing ?? 0}%\n`;
+      if (r.restrictions) dossier += `Restrictions: ${r.restrictions}\n`;
+      if (r.notes) dossier += `Notes: ${r.notes}\n`;
+      dossier += `\n------------------------------------------------------------\n\n`;
+    });
+    const blob = new Blob([dossier], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `rights_dossier_${projectId}.md`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!contributorName || !role || !ownershipPercentage) return;
@@ -183,7 +220,12 @@ export const RightsTool: React.FC<ToolProps> = ({
           licensing: parseFloat(licensingSplit) || 0
         },
         rights_details: rightsDetails,
-        notes
+        notes,
+        ip_classification: ipClassification,
+        is_background_ip: ipClassification === 'background' ? 1 : 0,
+        source_attribution: sourceAttribution,
+        external_license_url: externalLicenseUrl,
+        license_expiry_date: licenseExpiryDate
       });
 
       // Reset form
@@ -195,6 +237,10 @@ export const RightsTool: React.FC<ToolProps> = ({
       setApprovalRequirements('');
       setRightsDetails('');
       setNotes('');
+      setIpClassification('new_work');
+      setSourceAttribution('');
+      setExternalLicenseUrl('');
+      setLicenseExpiryDate('');
       setCreateModal(false);
       loadRights();
     } catch (err) {
@@ -305,6 +351,16 @@ export const RightsTool: React.FC<ToolProps> = ({
             <span>EXPORT CSV</span>
           </button>
 
+          <button
+            onClick={handleExportRightsDossier}
+            disabled={rights.length === 0}
+            className="py-2 px-3 bg-white hover:bg-black hover:text-white border-[2px] border-black text-black font-mono text-xs font-bold uppercase flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            title="Download formatted text/markdown rights dossier"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>EXPORT DOSSIER</span>
+          </button>
+
           {userRole === 'owner' && (
             <button
               onClick={() => setCreateModal(true)}
@@ -386,6 +442,33 @@ export const RightsTool: React.FC<ToolProps> = ({
         </div>
       )}
 
+      {/* Expiring / Third-Party Licensing Alerts */}
+      {rights.some((r) => r.license_expiry_date) && (
+        <div className="p-3.5 bg-[#fff5f5] border-[2px] border-[#C84B31] shadow-[2px_2px_0px_#000] space-y-2">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-[#C84B31]" />
+            <span className="font-mono text-xs font-bold uppercase text-[#C84B31]">
+              THIRD-PARTY LICENSING EXPIRATION SCHEDULE
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+            {rights
+              .filter((r) => r.license_expiry_date)
+              .map((r) => (
+                <div key={r.id} className="p-2 bg-white border border-[#C84B31]/40 text-xs font-mono">
+                  <div className="flex items-center justify-between mb-1">
+                    <strong className="text-black truncate">{r.asset_name}</strong>
+                    <span className="text-[#C84B31] font-bold">{r.license_expiry_date}</span>
+                  </div>
+                  <div className="text-[10px] text-black/60 truncate">
+                    Attribution: {r.source_attribution || r.contributor_name}
+                  </div>
+                </div>
+              ))}
+          </div>
+        </div>
+      )}
+
       {/* Asset Filter Tabs */}
       <div className="flex flex-wrap items-center gap-2 border-b-[2px] border-black pb-2">
         <span className="font-mono text-[10px] uppercase font-bold text-black/60 mr-2 flex items-center gap-1">
@@ -445,10 +528,23 @@ export const RightsTool: React.FC<ToolProps> = ({
               >
                 {/* Header row: Contributor + Asset Name + Ownership */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-black/15 pb-3">
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2">
                     <span className="px-2 py-0.5 bg-black text-white font-mono text-[10px] uppercase font-bold">
                       {r.asset_type || 'Creative Asset'}
                     </span>
+                    {r.ip_classification === 'third_party_licensed' ? (
+                      <span className="px-2 py-0.5 bg-[#C84B31] text-white font-mono text-[9px] uppercase font-bold">
+                        THIRD-PARTY LICENSED
+                      </span>
+                    ) : r.ip_classification === 'background' || r.is_background_ip ? (
+                      <span className="px-2 py-0.5 bg-black/30 text-black font-mono text-[9px] uppercase font-bold">
+                        BACKGROUND IP
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 bg-[#2D7A4C] text-white font-mono text-[9px] uppercase font-bold">
+                        NEW PROJECT WORK
+                      </span>
+                    )}
                     <div>
                       <h4 className="font-fun font-bold text-lg text-black leading-tight">
                         {r.contributor_name}
@@ -531,6 +627,31 @@ export const RightsTool: React.FC<ToolProps> = ({
                     {r.approval_requirements && (
                       <div className="pt-1 text-[10px] text-black/75">
                         Req: {r.approval_requirements}
+                      </div>
+                    )}
+                    {r.source_attribution && (
+                      <div className="pt-1 border-t border-black/10 flex items-center justify-between text-[10px]">
+                        <span className="text-black/60">Source/Attribution:</span>
+                        <span className="font-bold text-black truncate max-w-[130px]">{r.source_attribution}</span>
+                      </div>
+                    )}
+                    {r.external_license_url && (
+                      <div className="pt-1 border-t border-black/10 flex items-center justify-between text-[10px]">
+                        <span className="text-black/60">License Doc:</span>
+                        <a
+                          href={r.external_license_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-bold text-black underline truncate max-w-[130px]"
+                        >
+                          View Document &rarr;
+                        </a>
+                      </div>
+                    )}
+                    {r.license_expiry_date && (
+                      <div className="pt-1 border-t border-black/10 flex items-center justify-between text-[10px]">
+                        <span className="text-black/60">Expires:</span>
+                        <span className="font-bold text-[#C84B31]">{r.license_expiry_date}</span>
                       </div>
                     )}
                   </div>
@@ -685,6 +806,64 @@ export const RightsTool: React.FC<ToolProps> = ({
                     placeholder="e.g. 50"
                   />
                 </div>
+              </div>
+
+              {/* IP Classification */}
+              <div className="p-3 bg-white border border-black/20 space-y-3">
+                <div>
+                  <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                    Intellectual Property Classification *
+                  </label>
+                  <select
+                    value={ipClassification}
+                    onChange={(e: any) => setIpClassification(e.target.value)}
+                    className="w-full p-2 bg-[#fbf6f0] border-[2px] border-black font-fun text-xs text-black focus:outline-none"
+                  >
+                    <option value="new_work">Original Work Created for Project</option>
+                    <option value="background">Background IP Contributed by Creator</option>
+                    <option value="third_party_licensed">Third-Party Licensed Asset (Music, Footage, Stock, Sample)</option>
+                  </select>
+                </div>
+
+                {ipClassification === 'third_party_licensed' && (
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-black/10">
+                    <div>
+                      <label className="block font-mono text-[10px] uppercase font-bold text-black mb-0.5">
+                        Licensor / Source Attribution *
+                      </label>
+                      <input
+                        type="text"
+                        value={sourceAttribution}
+                        onChange={(e) => setSourceAttribution(e.target.value)}
+                        className="w-full p-1.5 bg-[#fbf6f0] border border-black font-fun text-xs"
+                        placeholder="e.g. Getty Images, Record Label"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-mono text-[10px] uppercase font-bold text-black mb-0.5">
+                        License Document URL
+                      </label>
+                      <input
+                        type="text"
+                        value={externalLicenseUrl}
+                        onChange={(e) => setExternalLicenseUrl(e.target.value)}
+                        className="w-full p-1.5 bg-[#fbf6f0] border border-black font-fun text-xs"
+                        placeholder="https://... (Agreement / Proof)"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-mono text-[10px] uppercase font-bold text-black mb-0.5">
+                        License Expiry / Renewal Date
+                      </label>
+                      <input
+                        type="date"
+                        value={licenseExpiryDate}
+                        onChange={(e) => setLicenseExpiryDate(e.target.value)}
+                        className="w-full p-1.5 bg-[#fbf6f0] border border-black font-mono text-xs"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Permissions Matrix */}

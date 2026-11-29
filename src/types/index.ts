@@ -330,6 +330,10 @@ export interface RightRecord {
   asset_id?: string;
   classification?: string;
   is_background_ip?: number;
+  ip_classification?: 'new_work' | 'background' | 'third_party_licensed' | string;
+  source_attribution?: string;
+  external_license_url?: string;
+  license_expiry_date?: string;
   contractual_status?: 'unconfirmed' | 'confirmed' | 'flagged_for_review';
   confirmed_agreement_id?: string;
   confirmed_at?: string;
@@ -454,6 +458,8 @@ export interface FinancialTransaction {
   transaction_date: string;
   recipient_user_id?: string;
   recipient_collaborator_name?: string;
+  vendor_name?: string;
+  estimated_amount?: number;
   receipt_url?: string;
   recorded_by: string;
   recorder_name?: string;
@@ -627,6 +633,22 @@ export interface DistributionRecord {
   is_archived?: number;
   created_at: string;
   is_legacy?: boolean;
+}
+
+export interface DistributionSubmission {
+  id: string;
+  project_id: string;
+  name: string;
+  submission_type: 'festival' | 'grant' | 'market' | 'distributor';
+  deadline?: string;
+  notification_date?: string;
+  fee?: number;
+  currency?: string;
+  status: 'planned' | 'submitted' | 'selected' | 'rejected' | 'awarded';
+  platform_url?: string;
+  notes?: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 // CROSS-PROJECT PENDING ACTIONS

@@ -1910,11 +1910,314 @@ app.get('/api/projects/:projectId/workspace/summary', authenticate, requireProje
     credits: (db.prepare('SELECT count(*) as c FROM credits WHERE project_id = ?').get(projectId) as any).c,
   };
 
+  const funding = (db.prepare("SELECT COALESCE(SUM(amount), 0) as s FROM financial_transactions WHERE project_id = ? AND type = 'funding'").get(projectId) as any).s;
+  const expenses = (db.prepare("SELECT COALESCE(SUM(amount), 0) as s FROM financial_transactions WHERE project_id = ? AND type = 'expense'").get(projectId) as any).s;
+  const revenue = (db.prepare("SELECT COALESCE(SUM(amount), 0) as s FROM financial_transactions WHERE project_id = ? AND type = 'revenue'").get(projectId) as any).s;
+
+  const upcomingMilestones = db.prepare(`
+    SELECT * FROM milestones WHERE project_id = ? AND status != 'completed' ORDER BY due_date ASC LIMIT 3
+  `).all(projectId);
+
+  const upcomingDeadlines = db.prepare(`
+    SELECT t.*, u.name as assignee_name FROM workspace_tasks t
+    LEFT JOIN users u ON u.id = t.assignee_id
+    WHERE t.project_id = ? AND t.status != 'completed' AND t.deadline IS NOT NULL AND t.deadline != ''
+    ORDER BY t.deadline ASC LIMIT 3
+  `).all(projectId);
+
+  const totalTasks = (db.prepare('SELECT count(*) as c FROM workspace_tasks WHERE project_id = ?').get(projectId) as any).c;
+  const completedTasks = (db.prepare("SELECT count(*) as c FROM workspace_tasks WHERE project_id = ? AND status = 'completed'").get(projectId) as any).c;
+  const totalMilestones = (db.prepare('SELECT count(*) as c FROM milestones WHERE project_id = ?').get(projectId) as any).c;
+  const completedMilestones = (db.prepare("SELECT count(*) as c FROM milestones WHERE project_id = ? AND status = 'completed'").get(projectId) as any).c;
+  const totalItems = totalTasks + totalMilestones;
+  const completedItems = completedTasks + completedMilestones;
+  const progressPercentage = totalItems > 0 ? Math.round((completedItems / totalItems) * 100) : 0;
+
+  const announcements = db.prepare(`
+    SELECT pa.*, u.name as author_name FROM project_announcements pa
+    JOIN users u ON u.id = pa.user_id WHERE pa.project_id = ?
+    ORDER BY pa.created_at DESC LIMIT 3
+  `).all(projectId);
+
+  const pendingAgreements = db.prepare(`
+    SELECT id, title, status FROM agreements WHERE project_id = ? AND status != 'agreed'
+  `).all(projectId);
+
   return res.json({
     urgentTasks,
     recentActivity: allActivity,
-    toolCounts
+    toolCounts,
+    financialOverview: {
+      funding,
+      expenses,
+      revenue,
+      remaining: funding - expenses
+    },
+    upcomingMilestones,
+    upcomingDeadlines,
+    progressPercentage,
+    announcements,
+    pendingAgreements
   });
+});
+
+// -------------------------------------------------------------
+// WORKSPACE EXPANSION: PROJECT DUPLICATION & COMPREHENSIVE EXPORT
+// -------------------------------------------------------------
+
+app.post('/api/projects/:projectId/duplicate', authenticate, requireProjectAccess('member'), (req: AuthRequest, res: Response) => {
+  const orig = db.prepare('SELECT * FROM projects WHERE id = ?').get(req.params.projectId) as any;
+  if (!orig) return res.status(404).json({ error: 'Original project not found' });
+
+  const newId = 'proj_' + Math.random().toString(36).substr(2, 9);
+  const now = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO projects (
+      id, title, project_type, status, description, cover_image, location,
+      target_date, visibility, created_by, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    newId,
+    `${orig.title} (Copy)`,
+    orig.project_type,
+    'idea',
+    orig.description,
+    orig.cover_image,
+    orig.location,
+    orig.target_date,
+    orig.visibility,
+    req.user!.id,
+    now,
+    now
+  );
+
+  db.prepare(`
+    INSERT INTO project_members (id, project_id, user_id, role, contribution_area, joined_at)
+    VALUES (?, ?, ?, 'owner', 'Project Lead', ?)
+  `).run('pm_' + Math.random().toString(36).substr(2, 9), newId, req.user!.id, now);
+
+  logActivity(newId, '00_PROJECT', `Project duplicated from "${orig.title}"`, 'Created as new working workspace copy', req.user!.id, req.user!.name);
+  return res.json({ success: true, project: { id: newId, title: `${orig.title} (Copy)` } });
+});
+
+app.get('/api/projects/:projectId/export-summary', authenticate, requireProjectAccess('viewer'), (req: AuthRequest, res: Response) => {
+  const projectId = req.params.projectId;
+  const project = db.prepare('SELECT * FROM projects WHERE id = ?').get(projectId) as any;
+  if (!project) return res.status(404).json({ error: 'Project not found' });
+
+  const members = db.prepare(`SELECT pm.*, u.name, u.email FROM project_members pm JOIN users u ON u.id = pm.user_id WHERE pm.project_id = ?`).all(projectId);
+  const tasks = db.prepare(`SELECT * FROM workspace_tasks WHERE project_id = ?`).all(projectId);
+  const milestones = db.prepare(`SELECT * FROM milestones WHERE project_id = ?`).all(projectId);
+  const rights = db.prepare(`SELECT * FROM rights WHERE project_id = ?`).all(projectId);
+  const agreements = db.prepare(`SELECT * FROM agreements WHERE project_id = ?`).all(projectId);
+  const finances = db.prepare(`SELECT * FROM financial_transactions WHERE project_id = ?`).all(projectId);
+  const distribution = db.prepare(`SELECT * FROM distribution_records WHERE project_id = ?`).all(projectId);
+  const credits = db.prepare(`SELECT * FROM credits WHERE project_id = ? ORDER BY display_order ASC`).all(projectId);
+  const outcomes = db.prepare(`SELECT * FROM outcomes WHERE project_id = ?`).all(projectId);
+  const memory = db.prepare(`SELECT * FROM project_memory WHERE project_id = ?`).all(projectId);
+
+  return res.json({
+    project,
+    exported_at: new Date().toISOString(),
+    members,
+    tasks,
+    milestones,
+    rights,
+    agreements,
+    finances,
+    distribution,
+    credits,
+    outcomes,
+    memory
+  });
+});
+
+app.get('/api/projects/:projectId/announcements', authenticate, requireProjectAccess('viewer'), (req: AuthRequest, res: Response) => {
+  const items = db.prepare(`
+    SELECT pa.*, u.name as author_name
+    FROM project_announcements pa
+    JOIN users u ON u.id = pa.user_id
+    WHERE pa.project_id = ?
+    ORDER BY pa.created_at DESC
+  `).all(req.params.projectId);
+  return res.json({ announcements: items });
+});
+
+app.post('/api/projects/:projectId/announcements', authenticate, requireProjectAccess('member'), (req: AuthRequest, res: Response) => {
+  const { title, content, priority } = req.body;
+  if (!title || !content) return res.status(400).json({ error: 'Title and content are required' });
+  const id = 'ann_' + Math.random().toString(36).substr(2, 9);
+  const now = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO project_announcements (id, project_id, user_id, title, content, priority, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(id, req.params.projectId, req.user!.id, title, content, priority || 'normal', now);
+
+  logActivity(req.params.projectId, '00_PROJECT', `Announcement: "${title}"`, content.slice(0, 80), req.user!.id, req.user!.name);
+  return res.json({ success: true, id });
+});
+
+app.delete('/api/projects/:projectId/announcements/:id', authenticate, requireProjectAccess('member'), (req: AuthRequest, res: Response) => {
+  db.prepare('DELETE FROM project_announcements WHERE id = ? AND project_id = ?').run(req.params.id, req.params.projectId);
+  return res.json({ success: true });
+});
+
+app.get('/api/projects/:projectId/invitations', authenticate, requireProjectAccess('member'), (req: AuthRequest, res: Response) => {
+  const invites = db.prepare(`
+    SELECT pi.*, u.name as inviter_name
+    FROM project_invitations pi
+    JOIN users u ON u.id = pi.invited_by
+    WHERE pi.project_id = ? AND pi.status = 'pending'
+    ORDER BY pi.created_at DESC
+  `).all(req.params.projectId);
+  return res.json({ invitations: invites });
+});
+
+app.post('/api/projects/:projectId/invitations/email', authenticate, requireProjectAccess('member'), (req: AuthRequest, res: Response) => {
+  const { email, role, projectRole, contributionArea } = req.body;
+  if (!email || !email.includes('@')) return res.status(400).json({ error: 'Valid email is required' });
+
+  const id = 'inv_' + Math.random().toString(36).substr(2, 9);
+  const now = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO project_invitations (id, project_id, email, role, project_role, contribution_area, status, invited_by, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+  `).run(id, req.params.projectId, email.toLowerCase().trim(), role || 'member', projectRole || 'Creative Collaborator', contributionArea || '', req.user!.id, now);
+
+  logActivity(req.params.projectId, '01_CREW', `Invitation sent to ${email}`, `Invited as ${projectRole || role}`, req.user!.id, req.user!.name);
+  return res.json({ success: true, id });
+});
+
+app.delete('/api/projects/:projectId/invitations/:id', authenticate, requireProjectAccess('member'), (req: AuthRequest, res: Response) => {
+  db.prepare(`UPDATE project_invitations SET status = 'revoked' WHERE id = ? AND project_id = ?`).run(req.params.id, req.params.projectId);
+  return res.json({ success: true });
+});
+
+app.post('/api/projects/:projectId/transfer-ownership', authenticate, requireProjectAccess('owner'), (req: AuthRequest, res: Response) => {
+  const { newOwnerUserId } = req.body;
+  if (!newOwnerUserId) return res.status(400).json({ error: 'New owner user ID required' });
+
+  db.prepare(`UPDATE project_members SET role = 'admin' WHERE project_id = ? AND user_id = ?`).run(req.params.projectId, req.user!.id);
+  db.prepare(`UPDATE project_members SET role = 'owner' WHERE project_id = ? AND user_id = ?`).run(req.params.projectId, newOwnerUserId);
+  db.prepare(`UPDATE projects SET created_by = ?, updated_at = ? WHERE id = ?`).run(newOwnerUserId, new Date().toISOString(), req.params.projectId);
+
+  logActivity(req.params.projectId, '01_CREW', 'Project ownership transferred', 'New Lead assigned', req.user!.id, req.user!.name);
+  return res.json({ success: true });
+});
+
+app.get('/api/projects/:projectId/deliverables', authenticate, requireProjectAccess('viewer'), (req: AuthRequest, res: Response) => {
+  const items = db.prepare('SELECT * FROM production_deliverables WHERE project_id = ? ORDER BY created_at DESC').all(req.params.projectId);
+  return res.json({ deliverables: items });
+});
+
+app.post('/api/projects/:projectId/deliverables', authenticate, requireProjectAccess('member'), (req: AuthRequest, res: Response) => {
+  const { title, stage, status, responsible_person, file_url, notes } = req.body;
+  if (!title) return res.status(400).json({ error: 'Title required' });
+  const id = 'del_' + Math.random().toString(36).substr(2, 9);
+  const now = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO production_deliverables (id, project_id, title, stage, status, responsible_person, file_url, notes, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(id, req.params.projectId, title, stage || 'production', status || 'pending', responsible_person || '', file_url || '', notes || '', now, now);
+  return res.json({ success: true, id });
+});
+
+app.put('/api/projects/:projectId/deliverables/:id', authenticate, requireProjectAccess('member'), (req: AuthRequest, res: Response) => {
+  const { title, stage, status, responsible_person, file_url, notes } = req.body;
+  const now = new Date().toISOString();
+  db.prepare(`
+    UPDATE production_deliverables SET
+      title = COALESCE(?, title),
+      stage = COALESCE(?, stage),
+      status = COALESCE(?, status),
+      responsible_person = COALESCE(?, responsible_person),
+      file_url = COALESCE(?, file_url),
+      notes = COALESCE(?, notes),
+      updated_at = ?
+    WHERE id = ? AND project_id = ?
+  `).run(title, stage, status, responsible_person, file_url, notes, now, req.params.id, req.params.projectId);
+  return res.json({ success: true });
+});
+
+app.delete('/api/projects/:projectId/deliverables/:id', authenticate, requireProjectAccess('member'), (req: AuthRequest, res: Response) => {
+  db.prepare('DELETE FROM production_deliverables WHERE id = ? AND project_id = ?').run(req.params.id, req.params.projectId);
+  return res.json({ success: true });
+});
+
+app.get('/api/projects/:projectId/submissions', authenticate, requireProjectAccess('viewer'), (req: AuthRequest, res: Response) => {
+  const items = db.prepare('SELECT * FROM distribution_submissions WHERE project_id = ? ORDER BY deadline ASC').all(req.params.projectId);
+  return res.json({ submissions: items });
+});
+
+app.post('/api/projects/:projectId/submissions', authenticate, requireProjectAccess('member'), (req: AuthRequest, res: Response) => {
+  const { name, submission_type, deadline, notification_date, fee, currency, status, platform_url, notes } = req.body;
+  if (!name) return res.status(400).json({ error: 'Name required' });
+  const id = 'sub_' + Math.random().toString(36).substr(2, 9);
+  const now = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO distribution_submissions (id, project_id, name, submission_type, deadline, notification_date, fee, currency, status, platform_url, notes, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(id, req.params.projectId, name, submission_type || 'festival', deadline || null, notification_date || null, fee ? Number(fee) : 0, currency || 'INR', status || 'planned', platform_url || '', notes || '', now, now);
+  return res.json({ success: true, id });
+});
+
+app.put('/api/projects/:projectId/submissions/:id', authenticate, requireProjectAccess('member'), (req: AuthRequest, res: Response) => {
+  const { name, submission_type, deadline, notification_date, fee, currency, status, platform_url, notes } = req.body;
+  const now = new Date().toISOString();
+  db.prepare(`
+    UPDATE distribution_submissions SET
+      name = COALESCE(?, name),
+      submission_type = COALESCE(?, submission_type),
+      deadline = COALESCE(?, deadline),
+      notification_date = COALESCE(?, notification_date),
+      fee = COALESCE(?, fee),
+      currency = COALESCE(?, currency),
+      status = COALESCE(?, status),
+      platform_url = COALESCE(?, platform_url),
+      notes = COALESCE(?, notes),
+      updated_at = ?
+    WHERE id = ? AND project_id = ?
+  `).run(name, submission_type, deadline, notification_date, fee, currency, status, platform_url, notes, now, req.params.id, req.params.projectId);
+  return res.json({ success: true });
+});
+
+app.delete('/api/projects/:projectId/submissions/:id', authenticate, requireProjectAccess('member'), (req: AuthRequest, res: Response) => {
+  db.prepare('DELETE FROM distribution_submissions WHERE id = ? AND project_id = ?').run(req.params.id, req.params.projectId);
+  return res.json({ success: true });
+});
+
+app.get('/api/projects/:projectId/evaluations', authenticate, requireProjectAccess('viewer'), (req: AuthRequest, res: Response) => {
+  const item = db.prepare('SELECT * FROM project_evaluations WHERE project_id = ? ORDER BY created_at DESC LIMIT 1').get(req.params.projectId);
+  return res.json({ evaluation: item || null });
+});
+
+app.post('/api/projects/:projectId/evaluations', authenticate, requireProjectAccess('member'), (req: AuthRequest, res: Response) => {
+  const { objectives_achieved, key_challenges, lessons_learned, unresolved_items, overall_rating } = req.body;
+  const existing = db.prepare('SELECT id FROM project_evaluations WHERE project_id = ?').get(req.params.projectId) as any;
+  const now = new Date().toISOString();
+
+  if (existing) {
+    db.prepare(`
+      UPDATE project_evaluations SET
+        objectives_achieved = ?,
+        key_challenges = ?,
+        lessons_learned = ?,
+        unresolved_items = ?,
+        overall_rating = ?,
+        recorded_by = ?
+      WHERE id = ?
+    `).run(objectives_achieved, key_challenges, lessons_learned, unresolved_items, overall_rating, req.user!.id, existing.id);
+  } else {
+    const id = 'eval_' + Math.random().toString(36).substr(2, 9);
+    db.prepare(`
+      INSERT INTO project_evaluations (id, project_id, objectives_achieved, key_challenges, lessons_learned, unresolved_items, overall_rating, recorded_by, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(id, req.params.projectId, objectives_achieved, key_challenges, lessons_learned, unresolved_items, overall_rating, req.user!.id, now);
+  }
+
+  logActivity(req.params.projectId, '11_OUTCOME', 'Project post-mortem reflection saved', 'Lessons learned documented', req.user!.id, req.user!.name);
+  return res.json({ success: true });
+});
 });
 
 // -------------------------------------------------------------
@@ -2844,7 +3147,8 @@ app.get('/api/projects/:projectId/workspace/money', authenticate, requireProject
 app.post('/api/projects/:projectId/workspace/money', authenticate, requireProjectAccess('member'), (req: AuthRequest, res: Response) => {
   const {
     type, amount, currency, category, description, transaction_date,
-    recipient_user_id, receipt_url, is_approved, is_recoupable, deduction_amount, recipient_name, status
+    recipient_user_id, receipt_url, is_approved, is_recoupable, deduction_amount, recipient_name, status,
+    vendor_name, estimated_amount
   } = req.body;
 
   if (!type || !amount || !category) return res.status(400).json({ error: 'Type, amount, and category required' });
@@ -2855,8 +3159,8 @@ app.post('/api/projects/:projectId/workspace/money', authenticate, requireProjec
     INSERT INTO financial_transactions (
       id, project_id, type, amount, currency, category, description,
       transaction_date, recipient_user_id, receipt_url, recorded_by, is_approved, is_recoupable,
-      recouped_amount, deduction_amount, recipient_name, status, is_archived, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+      recouped_amount, deduction_amount, recipient_name, status, vendor_name, estimated_amount, is_archived, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
   `).run(
     id, req.params.projectId, type, parseFloat(amount), currency || 'INR', category, description || '',
     transaction_date || now.split('T')[0], recipient_user_id || null, receipt_url || '', req.user!.id,
@@ -2866,6 +3170,8 @@ app.post('/api/projects/:projectId/workspace/money', authenticate, requireProjec
     deduction_amount !== undefined ? parseFloat(deduction_amount) : 0,
     recipient_name || '',
     status || 'approved',
+    vendor_name || '',
+    estimated_amount !== undefined && estimated_amount !== '' ? parseFloat(estimated_amount) : null,
     now
   );
 

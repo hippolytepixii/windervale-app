@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { StudioAsset, ProjectMember, RightRecord } from '../../../types';
 import { api } from '../../../services/api';
-import { Layers, FileText, Music, Video, Image, File, Plus, Trash2, Maximize2, X, Download, ShieldCheck, Crown } from 'lucide-react';
+import { Layers, FileText, Music, Video, Image, File, Plus, Trash2, Maximize2, X, Download, ShieldCheck, Crown, Eye, Search, Play } from 'lucide-react';
 
 interface ToolProps {
   projectId: string;
@@ -21,6 +21,8 @@ export const StudioTool: React.FC<ToolProps> = ({
   const [loading, setLoading] = useState(true);
   const [activeType, setActiveType] = useState('ALL');
   const [uploadModal, setUploadModal] = useState(false);
+  const [previewAsset, setPreviewAsset] = useState<StudioAsset | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Form states
   const [name, setName] = useState('');
@@ -104,7 +106,17 @@ export const StudioTool: React.FC<ToolProps> = ({
     }
   };
 
-  const filteredAssets = assets.filter(a => activeType === 'ALL' || a.asset_type === activeType);
+  const filteredAssets = assets.filter((a) => {
+    const matchesType = activeType === 'ALL' || a.asset_type === activeType;
+    if (!matchesType) return false;
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      (a.name || '').toLowerCase().includes(q) ||
+      (a.notes || '').toLowerCase().includes(q) ||
+      (a.asset_type || '').toLowerCase().includes(q)
+    );
+  });
 
   return (
     <div className="space-y-6">
@@ -141,21 +153,34 @@ export const StudioTool: React.FC<ToolProps> = ({
         </div>
       </div>
 
-      {/* Asset Type Filter */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b-[2px] border-black pb-3">
-        {ASSET_TYPES.map(t => (
-          <button
-            key={t}
-            onClick={() => setActiveType(t)}
-            className={`font-mono text-xs px-3 py-1 border-[2px] transition-all uppercase whitespace-nowrap cursor-pointer ${
-              activeType === t
-                ? 'border-black bg-black text-white font-bold'
-                : 'border-black/30 bg-[#fbf6f0] text-black hover:border-black'
-            }`}
-          >
-            {t}
-          </button>
-        ))}
+      {/* Asset Type Filter & Search Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b-[2px] border-black pb-3">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          {ASSET_TYPES.map(t => (
+            <button
+              key={t}
+              onClick={() => setActiveType(t)}
+              className={`font-mono text-xs px-3 py-1 border-[2px] transition-all uppercase whitespace-nowrap cursor-pointer ${
+                activeType === t
+                  ? 'border-black bg-black text-white font-bold'
+                  : 'border-black/30 bg-[#fbf6f0] text-black hover:border-black'
+              }`}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+
+        <div className="relative min-w-[220px]">
+          <Search className="w-3.5 h-3.5 text-black/50 absolute left-2.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search assets, scripts, media..."
+            className="w-full pl-8 pr-3 py-1 bg-white border border-black font-fun text-xs text-black focus:outline-none"
+          />
+        </div>
       </div>
 
       {/* Asset Grid */}
@@ -222,6 +247,14 @@ export const StudioTool: React.FC<ToolProps> = ({
                 <div className="mt-4 pt-3 border-t border-black/15 flex items-center justify-between font-mono text-[10px] text-black/60">
                   <span>{asset.file_size || '1.0 MB'}</span>
                   <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => setPreviewAsset(asset)}
+                      className="hover:bg-black hover:text-white flex items-center gap-1 text-[10px] uppercase font-bold text-black border border-black px-2 py-0.5 bg-white cursor-pointer transition-colors"
+                      title="Preview media asset"
+                    >
+                      <Eye className="w-3 h-3" />
+                      <span>PREVIEW</span>
+                    </button>
                     <a
                       href={asset.file_url}
                       target="_blank"
@@ -387,6 +420,72 @@ export const StudioTool: React.FC<ToolProps> = ({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Media Preview Modal */}
+      {previewAsset && (
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-2xl bg-[#fbf6f0] border-[2.5px] border-black p-6 shadow-[4px_4px_0px_#000] space-y-4">
+            <div className="flex items-center justify-between border-b-[2px] border-black pb-3">
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-xs uppercase px-2 py-0.5 bg-black text-white font-bold">
+                  {previewAsset.asset_type}
+                </span>
+                <h3 className="font-fun font-bold text-lg text-black truncate max-w-md">
+                  {previewAsset.name}
+                </h3>
+              </div>
+              <button
+                onClick={() => setPreviewAsset(null)}
+                className="p-1 hover:bg-black hover:text-white border border-black cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 bg-black/5 border border-black/20 flex items-center justify-center min-h-[220px]">
+              {previewAsset.asset_type === 'audio' ? (
+                <div className="w-full space-y-3">
+                  <div className="flex items-center justify-center py-6 text-black">
+                    <Music className="w-12 h-12" />
+                  </div>
+                  <audio controls src={previewAsset.file_url} className="w-full" autoPlay />
+                </div>
+              ) : previewAsset.asset_type === 'video' ? (
+                <video controls src={previewAsset.file_url} className="w-full max-h-[50vh] bg-black" autoPlay />
+              ) : previewAsset.asset_type === 'moodboard' ? (
+                <img src={previewAsset.file_url} alt={previewAsset.name} className="max-h-[55vh] object-contain" />
+              ) : (
+                <div className="text-center space-y-3 p-6">
+                  <FileText className="w-12 h-12 text-black/60 mx-auto" />
+                  <p className="font-fun text-sm text-black">Document / Script Material</p>
+                  <a
+                    href={previewAsset.file_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn-editorial text-xs px-4 py-2 inline-flex items-center gap-1.5"
+                  >
+                    <span>OPEN DOCUMENT IN NEW TAB</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between pt-2 border-t border-black/15 font-mono text-xs text-black/70">
+              <span>Size: {previewAsset.file_size || 'Unspecified'}</span>
+              <a
+                href={previewAsset.file_url}
+                target="_blank"
+                rel="noreferrer"
+                download
+                className="px-3 py-1 bg-black text-white hover:bg-white hover:text-black border border-black font-bold uppercase transition-colors"
+              >
+                DOWNLOAD FILE ↗
+              </a>
+            </div>
           </div>
         </div>
       )}

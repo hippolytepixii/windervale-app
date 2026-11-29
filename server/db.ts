@@ -593,6 +593,82 @@ export function initializeDatabase() {
       FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
+
+    -- 11. Project Announcements
+    CREATE TABLE IF NOT EXISTS project_announcements (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      content TEXT NOT NULL,
+      priority TEXT DEFAULT 'normal',
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    -- 12. Project Email Invitations
+    CREATE TABLE IF NOT EXISTS project_invitations (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL,
+      email TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'member',
+      project_role TEXT,
+      contribution_area TEXT,
+      status TEXT DEFAULT 'pending',
+      invited_by TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+      FOREIGN KEY (invited_by) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    -- 13. Production Deliverables & Stage Checklists
+    CREATE TABLE IF NOT EXISTS production_deliverables (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      stage TEXT NOT NULL DEFAULT 'production',
+      status TEXT NOT NULL DEFAULT 'pending',
+      responsible_person TEXT,
+      file_url TEXT,
+      notes TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+    );
+
+    -- 14. Distribution Submissions & Opportunities
+    CREATE TABLE IF NOT EXISTS distribution_submissions (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      submission_type TEXT NOT NULL DEFAULT 'festival',
+      deadline TEXT,
+      notification_date TEXT,
+      fee REAL DEFAULT 0,
+      currency TEXT DEFAULT 'INR',
+      status TEXT NOT NULL DEFAULT 'planned',
+      platform_url TEXT,
+      notes TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+    );
+
+    -- 15. Post-Project Evaluation & Reflection
+    CREATE TABLE IF NOT EXISTS project_evaluations (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL,
+      objectives_achieved TEXT,
+      key_challenges TEXT,
+      lessons_learned TEXT,
+      unresolved_items TEXT,
+      overall_rating TEXT,
+      recorded_by TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+      FOREIGN KEY (recorded_by) REFERENCES users(id) ON DELETE CASCADE
+    );
   `);
 
   // Safe incremental migrations for existing databases
@@ -766,6 +842,18 @@ export function initializeDatabase() {
   try { db.exec("ALTER TABLE credits ADD COLUMN credit_type TEXT DEFAULT 'Core Contributor'"); } catch {}
   try { db.exec("ALTER TABLE credits ADD COLUMN display_name TEXT"); } catch {}
   try { db.exec("ALTER TABLE credits ADD COLUMN is_archived INTEGER DEFAULT 0"); } catch {}
+
+  // Workspace Expansion Migrations
+  try { db.exec("ALTER TABLE workspace_tasks ADD COLUMN subtasks TEXT"); } catch {}
+  try { db.exec("ALTER TABLE rights ADD COLUMN ip_classification TEXT DEFAULT 'new_material'"); } catch {}
+  try { db.exec("ALTER TABLE rights ADD COLUMN source_attribution TEXT"); } catch {}
+  try { db.exec("ALTER TABLE rights ADD COLUMN external_license_url TEXT"); } catch {}
+  try { db.exec("ALTER TABLE rights ADD COLUMN license_expiry_date TEXT"); } catch {}
+  try { db.exec("ALTER TABLE agreements ADD COLUMN template_type TEXT"); } catch {}
+  try { db.exec("ALTER TABLE financial_transactions ADD COLUMN estimated_amount REAL"); } catch {}
+  try { db.exec("ALTER TABLE financial_transactions ADD COLUMN vendor_name TEXT"); } catch {}
+  try { db.exec("ALTER TABLE project_members ADD COLUMN availability_status TEXT DEFAULT 'active'"); } catch {}
+  try { db.exec("ALTER TABLE projects ADD COLUMN is_archived INTEGER DEFAULT 0"); } catch {}
 
   // 11. OUTCOME
   try { db.exec("ALTER TABLE outcomes ADD COLUMN audience_reach TEXT"); } catch {}

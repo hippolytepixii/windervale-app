@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { CreditItem, ProjectMember } from '../../../types';
 import { api } from '../../../services/api';
-import { Plus, Trash2, Maximize2, X, RefreshCw, Users, CheckCircle2 } from 'lucide-react';
+import { Plus, Trash2, Maximize2, X, RefreshCw, Users, CheckCircle2, Download, AlignLeft, Layers, Sparkles, Film } from 'lucide-react';
 
 interface ToolProps {
   projectId: string;
@@ -11,6 +11,54 @@ interface ToolProps {
   isFocusMode: boolean;
 }
 
+const CREDIT_PRESETS = [
+  {
+    name: 'Film / Cinema',
+    roles: [
+      'WRITTEN & DIRECTED BY',
+      'PRODUCED BY',
+      'DIRECTOR OF PHOTOGRAPHY',
+      'PRODUCTION DESIGNER',
+      'EDITOR',
+      'SOUND DESIGNER & MIXER',
+      'ORIGINAL SCORE COMPOSED BY',
+      'SPECIAL THANKS'
+    ]
+  },
+  {
+    name: 'Music & Audio',
+    roles: [
+      'PRODUCED BY',
+      'RECORDED & MIXED BY',
+      'MASTERING ENGINEER',
+      'LEAD VOCALS & PERFORMANCE',
+      'SYNTHESIZERS & SOUND DESIGN',
+      'ACOUSTIC INSTRUMENTATION',
+      'COVER ARTWORK & DESIGN'
+    ]
+  },
+  {
+    name: 'Literature & Publishing',
+    roles: [
+      'AUTHOR',
+      'MANAGING EDITOR',
+      'TYPOGRAPHY & BOOK DESIGN',
+      'PHOTOGRAPHY & ARCHIVAL CURATION',
+      'TRANSLATION BY'
+    ]
+  },
+  {
+    name: 'Exhibition & Installation',
+    roles: [
+      'CURATED BY',
+      'LEAD ARTIST',
+      'SPATIAL ARCHITECTURE & LIGHTING',
+      'TECHNICAL DIRECTOR',
+      'INSTITUTIONAL RESIDENCY SUPPORT'
+    ]
+  }
+];
+
 export const CreditsTool: React.FC<ToolProps> = ({
   projectId, members, userRole, onEnterFocus, isFocusMode
 }) => {
@@ -19,6 +67,7 @@ export const CreditsTool: React.FC<ToolProps> = ({
   const [createModal, setCreateModal] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<'slate' | 'billing'>('slate');
 
   // Form states
   const [roleTitle, setRoleTitle] = useState('');
@@ -40,6 +89,33 @@ export const CreditsTool: React.FC<ToolProps> = ({
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleExportCreditsTxt = () => {
+    if (credits.length === 0) return;
+    const lines = [
+      `========================================================================`,
+      `                         WINDERVALE MASTER COLOPHON                     `,
+      `========================================================================`,
+      `PROJECT IDENTIFIER: ${projectId}`,
+      `DATE RECORDED: ${new Date().toLocaleDateString()}`,
+      `TOTAL ATTRIBUTIONS: ${credits.length}`,
+      `------------------------------------------------------------------------`,
+      '',
+      ...credits.map(c => `${c.role_title.toUpperCase()}\n${c.contributor_name}${c.notes ? `\n(${c.notes})` : ''}\n`),
+      `------------------------------------------------------------------------`,
+      `PERMANENTLY PRESERVED IN THE WINDERVALE AUTONOMOUS REPOSITORY & ARCHIVE`,
+      `========================================================================`
+    ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `colophon_credits_${projectId}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -102,6 +178,17 @@ export const CreditsTool: React.FC<ToolProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {credits.length > 0 && (
+            <button
+              onClick={handleExportCreditsTxt}
+              className="btn-editorial text-xs px-3 py-2 flex items-center gap-1.5 cursor-pointer bg-white text-black hover:bg-black hover:text-white"
+              title="Download formal colophon and billing text file"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>EXPORT COLOPHON</span>
+            </button>
+          )}
+
           {userRole !== 'viewer' && (
             <>
               <button
@@ -144,11 +231,35 @@ export const CreditsTool: React.FC<ToolProps> = ({
         </div>
       )}
 
-      <p className="font-fun text-xs text-black/75 max-w-2xl">
-        Permanent contributor colophon. Unlike ephemeral social media tags, credits here are permanent records of everyone who shaped the work, cross-referenced against confirmed crew roles and contributions.
-      </p>
+      {/* Control bar with Layout Switcher */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#fbf6f0] p-3 border-[2px] border-black">
+        <p className="font-fun text-xs text-black/75 max-w-xl">
+          Permanent contributor colophon. Unlike ephemeral social media tags, credits here are permanent records of everyone who shaped the work, cross-referenced against confirmed crew roles and contributions.
+        </p>
 
-      {/* Credits Film Slate Scroll Layout */}
+        <div className="flex items-center gap-1 font-mono text-xs shrink-0">
+          <button
+            onClick={() => setViewMode('slate')}
+            className={`px-2.5 py-1 font-bold uppercase border border-black cursor-pointer flex items-center gap-1 ${
+              viewMode === 'slate' ? 'bg-black text-white' : 'bg-white text-black hover:bg-black/10'
+            }`}
+          >
+            <Film className="w-3 h-3" />
+            <span>CINEMA SLATE</span>
+          </button>
+          <button
+            onClick={() => setViewMode('billing')}
+            className={`px-2.5 py-1 font-bold uppercase border border-black cursor-pointer flex items-center gap-1 ${
+              viewMode === 'billing' ? 'bg-black text-white' : 'bg-white text-black hover:bg-black/10'
+            }`}
+          >
+            <AlignLeft className="w-3 h-3" />
+            <span>BILLING BLOCK</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Credits Display */}
       {loading ? (
         <div className="py-12 text-center font-mono text-xs text-black/60 animate-pulse">
           PREPARING CREDIT ROSTER...
@@ -174,7 +285,35 @@ export const CreditsTool: React.FC<ToolProps> = ({
             </div>
           )}
         </div>
+      ) : viewMode === 'billing' ? (
+        /* Legal Billing Block Condensed View */
+        <div className="max-w-3xl mx-auto p-6 sm:p-8 bg-[#FFFDF9] border-[2.5px] border-black shadow-[4px_4px_0px_#000000] space-y-6">
+          <div className="border-b border-black/20 pb-2 flex items-center justify-between font-mono text-[9px] uppercase font-bold text-black/60">
+            <span>OFFICIAL CONTRACTUAL BILLING BLOCK</span>
+            <span>PRESS &amp; POSTER LEGAL TYPOGRAPHY</span>
+          </div>
+
+          <div className="p-6 bg-[#fbf6f0] border border-black/30 text-center space-y-4">
+            <h4 className="font-display font-black text-xl text-black tracking-widest uppercase">
+              MASTER BILLING BLOCK
+            </h4>
+            <p className="font-mono text-xs text-black uppercase tracking-[0.2em] leading-relaxed">
+              {credits.map((c, idx) => (
+                <span key={c.id}>
+                  <span className="font-bold text-black/60 text-[9px]">{c.role_title}</span>{' '}
+                  <span className="font-black text-black">{c.contributor_name}</span>
+                  {idx < credits.length - 1 ? ' • ' : ''}
+                </span>
+              ))}
+            </p>
+          </div>
+
+          <div className="text-center font-mono text-[9px] text-black/50 uppercase tracking-widest">
+            COPYRIGHT &copy; {new Date().getFullYear()} WINDERVALE PROJECT. ALL RIGHTS RESERVED.
+          </div>
+        </div>
       ) : (
+        /* Cinema Slate Scroll Layout */
         <div className="max-w-2xl mx-auto py-12 px-6 sm:px-12 bg-[#FFFDF9] border-[2.5px] border-black shadow-[4px_4px_0px_#000000] space-y-10 text-center relative">
           {/* Film Edge Registration */}
           <div className="flex justify-between font-mono text-[9px] text-black/40 border-b border-black/20 pb-2">
@@ -218,10 +357,10 @@ export const CreditsTool: React.FC<ToolProps> = ({
         </div>
       )}
 
-      {/* Add Credit Modal */}
+      {/* Add Credit Modal with Standard Role Presets & Collaborator Quick-Picker */}
       {createModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-editorial-fade">
-          <div className="w-full max-w-lg bg-[#FFFDF9] border-[2.5px] border-black p-6 shadow-[6px_6px_0px_#000000]">
+          <div className="w-full max-w-lg bg-[#FFFDF9] border-[2.5px] border-black p-6 shadow-[6px_6px_0px_#000000] max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b-[2px] border-black pb-3 mb-4">
               <div>
                 <span className="font-mono text-[10px] text-black font-bold uppercase">10 : CREDITS</span>
@@ -230,6 +369,25 @@ export const CreditsTool: React.FC<ToolProps> = ({
               <button onClick={() => setCreateModal(false)} className="text-black/60 hover:text-black cursor-pointer">
                 <X className="w-4 h-4" />
               </button>
+            </div>
+
+            {/* Standard Presets Selector */}
+            <div className="p-3 bg-[#fbf6f0] border border-black/20 space-y-2 mb-4">
+              <span className="font-mono text-[9px] uppercase font-bold text-black/60 block">
+                QUICK ROLE PRESETS:
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {CREDIT_PRESETS.flatMap(p => p.roles).slice(0, 10).map(role => (
+                  <button
+                    key={role}
+                    type="button"
+                    onClick={() => setRoleTitle(role)}
+                    className="px-2 py-0.5 bg-white border border-black text-[9px] font-mono uppercase font-bold text-black hover:bg-black hover:text-white cursor-pointer transition-colors"
+                  >
+                    {role}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <form onSubmit={handleCreate} className="space-y-4">
@@ -246,13 +404,34 @@ export const CreditsTool: React.FC<ToolProps> = ({
               </div>
 
               <div>
-                <label className="block font-mono text-xs uppercase text-black font-bold mb-1">Contributor Name *</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block font-mono text-xs uppercase text-black font-bold">Contributor Name *</label>
+                  {members.length > 0 && (
+                    <select
+                      onChange={(e) => {
+                        if (e.target.value) {
+                          setContributorName(e.target.value);
+                          const m = members.find(x => x.name === e.target.value);
+                          if (m && m.project_role) setNotes(m.project_role);
+                        }
+                      }}
+                      className="font-mono text-[10px] bg-white border border-black/40 p-0.5 focus:outline-none"
+                    >
+                      <option value="">-- Pick confirmed crew --</option>
+                      {members.map(m => (
+                        <option key={m.user_id} value={m.name}>
+                          {m.name} ({m.project_role || m.role})
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
                 <input
                   type="text"
                   required
                   value={contributorName}
                   onChange={(e) => setContributorName(e.target.value)}
-                  placeholder="e.g. Maya Rao"
+                  placeholder="e.g. Maya Rao or London Symphony Orchestra"
                   className="w-full bg-[#fbf6f0] border-[2px] border-black p-2.5 font-arthouse font-bold text-base text-black focus:outline-none"
                 />
               </div>
@@ -270,7 +449,7 @@ export const CreditsTool: React.FC<ToolProps> = ({
                 </div>
 
                 <div>
-                  <label className="block font-mono text-xs uppercase text-black font-bold mb-1">Contribution Detail / Medium</label>
+                  <label className="block font-mono text-xs uppercase font-bold text-black mb-1">Contribution Detail / Medium</label>
                   <input
                     type="text"
                     value={notes}

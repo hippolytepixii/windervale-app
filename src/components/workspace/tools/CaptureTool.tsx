@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { CaptureItem, ProjectMember } from '../../../types';
 import { api } from '../../../services/api';
-import { Bookmark, Pin, Plus, Trash2, Tag, Maximize2, X, ExternalLink, ArrowRight, CheckCircle2, FileText, CheckSquare, Layers, Clock } from 'lucide-react';
+import { Bookmark, Pin, Plus, Trash2, Tag, Maximize2, X, ExternalLink, ArrowRight, CheckCircle2, FileText, CheckSquare, Layers, Clock, Search, Download } from 'lucide-react';
 
 interface ToolProps {
   projectId: string;
@@ -21,6 +21,8 @@ export const CaptureTool: React.FC<ToolProps> = ({
   const [activeType, setActiveType] = useState('ALL');
   const [createModal, setCreateModal] = useState(false);
   const [convertingId, setConvertingId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedTemplate, setSelectedTemplate] = useState('custom');
 
   // Autosave scratchpad state
   const [quickNote, setQuickNote] = useState('');
@@ -35,6 +37,64 @@ export const CaptureTool: React.FC<ToolProps> = ({
   const [captureType, setCaptureType] = useState<'idea' | 'thought' | 'note' | 'reference' | 'link' | 'fragment'>('thought');
   const [tagInput, setTagInput] = useState('');
   const [isPinned, setIsPinned] = useState(false);
+
+  const CAPTURE_TEMPLATES: Record<string, { title: string; content: string; type: 'idea' | 'thought' | 'note' | 'reference' | 'fragment' }> = {
+    brief: {
+      title: 'Creative Brief & Concept Statement',
+      content: `### 1. Central Thesis & Premise\nArticulate the core aesthetic premise or narrative argument.\n\n### 2. Tone & Atmosphere\nKey references, textures, acoustic quality, and visual motifs.\n\n### 3. Constraints & Specifications\nRuntime, aspect ratio, budget limits, delivery parameters.`,
+      type: 'note'
+    },
+    breakdown: {
+      title: 'Scene / Movement Breakdown',
+      content: `### Location / Space:\nTime of day, acoustics, spatial layout.\n\n### Dramatic Stakes:\nWhat shifts between the opening frame and the resolution?\n\n### Action Beats:\n- Beat 1:\n- Beat 2:\n- Beat 3:`,
+      type: 'fragment'
+    },
+    meeting: {
+      title: 'Production Meeting Minutes',
+      content: `### Attendees:\nProject Lead, Department Heads.\n\n### Decisions Locked:\n1. \n2. \n\n### Action Items:\n- [ ] Task 1 (Assignee: )\n- [ ] Task 2 (Assignee: )`,
+      type: 'note'
+    },
+    research: {
+      title: 'Field Research & Archival Reference',
+      content: `### Source Citation / Origin:\nArchive, book, historical record, or interview subject.\n\n### Direct Excerpts / Observations:\n> "..."\n\n### Creative Application in Project:\nHow this informs screenplay, audio texture, or visual design.`,
+      type: 'reference'
+    }
+  };
+
+  const handleApplyTemplate = (key: string) => {
+    setSelectedTemplate(key);
+    if (CAPTURE_TEMPLATES[key]) {
+      setTitle(CAPTURE_TEMPLATES[key].title);
+      setContent(CAPTURE_TEMPLATES[key].content);
+      setCaptureType(CAPTURE_TEMPLATES[key].type);
+    }
+  };
+
+  const handleExportNotes = () => {
+    if (captures.length === 0) return;
+    let md = `# WINDERVALE PROJECT NOTES & RESEARCH ARCHIVE\n`;
+    md += `Project ID: ${projectId}\n`;
+    md += `Generated: ${new Date().toISOString()}\n`;
+    md += `Total Notes: ${captures.length}\n\n`;
+    md += `------------------------------------------------------------\n\n`;
+    captures.forEach((c, idx) => {
+      md += `## ${idx + 1}. ${c.title} [${c.capture_type.toUpperCase()}]\n`;
+      if (c.author_name) md += `*Author: ${c.author_name} | Date: ${new Date(c.created_at).toLocaleDateString()}*\n\n`;
+      md += `${c.content}\n\n`;
+      if (c.tags && c.tags.length > 0) md += `Tags: ${c.tags.map(t => `#${t}`).join(', ')}\n\n`;
+      if (c.converted_to) md += `*Converted to: ${c.converted_to}*\n\n`;
+      md += `------------------------------------------------------------\n\n`;
+    });
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `project_notes_${projectId}.md`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
 
   useEffect(() => {
     loadCaptures();
@@ -136,7 +196,17 @@ export const CaptureTool: React.FC<ToolProps> = ({
     }
   };
 
-  const filteredCaptures = captures.filter(c => activeType === 'ALL' || c.capture_type === activeType);
+  const filteredCaptures = captures.filter((c) => {
+    const matchesType = activeType === 'ALL' || c.capture_type === activeType;
+    if (!matchesType) return false;
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      (c.title || '').toLowerCase().includes(q) ||
+      (c.content || '').toLowerCase().includes(q) ||
+      (c.tags || []).some((t: string) => t.toLowerCase().includes(q))
+    );
+  });
 
   return (
     <div className="space-y-6">
@@ -150,7 +220,17 @@ export const CaptureTool: React.FC<ToolProps> = ({
           <h2 className="font-display font-black text-2xl sm:text-3xl text-black mt-1">NOTES, THOUGHTS &amp; FRAGMENTS</h2>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            onClick={handleExportNotes}
+            disabled={captures.length === 0}
+            className="py-2 px-3 bg-white hover:bg-[#f3eae4] border-[2px] border-black font-mono text-xs uppercase font-bold text-black flex items-center gap-1.5 cursor-pointer shadow-[2px_2px_0px_#000] disabled:opacity-40"
+            title="Download all notes as structured markdown file"
+          >
+            <Download className="w-3.5 h-3.5 text-black" />
+            <span>EXPORT NOTES</span>
+          </button>
+
           {userRole !== 'viewer' && (
             <button
               onClick={() => setCreateModal(true)}
@@ -205,21 +285,34 @@ export const CaptureTool: React.FC<ToolProps> = ({
         />
       </div>
 
-      {/* Type Filters */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b-[2px] border-black pb-3">
-        {CAPTURE_TYPES.map(t => (
-          <button
-            key={t}
-            onClick={() => setActiveType(t)}
-            className={`font-mono text-xs px-3 py-1 border-[2px] transition-all uppercase whitespace-nowrap cursor-pointer ${
-              activeType === t
-                ? 'border-black bg-black text-white font-bold'
-                : 'border-black/30 bg-[#fbf6f0] text-black hover:border-black'
-            }`}
-          >
-            {t}
-          </button>
-        ))}
+      {/* Type Filters & Search Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b-[2px] border-black pb-3">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          {CAPTURE_TYPES.map(t => (
+            <button
+              key={t}
+              onClick={() => setActiveType(t)}
+              className={`font-mono text-xs px-3 py-1 border-[2px] transition-all uppercase whitespace-nowrap cursor-pointer ${
+                activeType === t
+                  ? 'border-black bg-black text-white font-bold'
+                  : 'border-black/30 bg-[#fbf6f0] text-black hover:border-black'
+              }`}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+
+        <div className="relative min-w-[220px]">
+          <Search className="w-3.5 h-3.5 text-black/50 absolute left-2.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search notes, fragments, tags..."
+            className="w-full pl-8 pr-3 py-1 bg-white border border-black font-fun text-xs text-black focus:outline-none"
+          />
+        </div>
       </div>
 
       {/* Grid of Creative Notebook Entries */}
@@ -369,6 +462,23 @@ export const CaptureTool: React.FC<ToolProps> = ({
 
             <form onSubmit={handleCreate} className="space-y-4">
               <div>
+                <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                  Load Structured Template Preset (Optional)
+                </label>
+                <select
+                  value={selectedTemplate}
+                  onChange={(e) => handleApplyTemplate(e.target.value)}
+                  className="w-full bg-white border-[2px] border-black p-2 font-fun text-xs text-black focus:outline-none"
+                >
+                  <option value="custom">-- Custom Blank Note --</option>
+                  <option value="brief">Creative Brief &amp; Concept Statement</option>
+                  <option value="breakdown">Scene / Movement Breakdown</option>
+                  <option value="meeting">Production Meeting Minutes &amp; Actions</option>
+                  <option value="research">Field Research &amp; Archival Excerpt</option>
+                </select>
+              </div>
+
+              <div>
                 <label className="block font-mono text-xs uppercase font-bold text-black mb-1">Snippet Title / Catchphrase</label>
                 <input
                   type="text"
@@ -410,10 +520,49 @@ export const CaptureTool: React.FC<ToolProps> = ({
               </div>
 
               <div>
-                <label className="block font-mono text-xs uppercase font-bold text-black mb-1">Content / Observation *</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block font-mono text-xs uppercase font-bold text-black">Content / Observation *</label>
+                  <div className="flex items-center gap-1 font-mono text-[9px]">
+                    <button
+                      type="button"
+                      onClick={() => setContent(content + '\n### Heading\n')}
+                      className="px-1.5 py-0.5 bg-[#fbf6f0] border border-black/40 hover:border-black font-bold"
+                    >
+                      # H3
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setContent(content + ' **bold text** ')}
+                      className="px-1.5 py-0.5 bg-[#fbf6f0] border border-black/40 hover:border-black font-bold"
+                    >
+                      B
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setContent(content + '\n- Item 1\n- Item 2\n')}
+                      className="px-1.5 py-0.5 bg-[#fbf6f0] border border-black/40 hover:border-black"
+                    >
+                      List
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setContent(content + '\n- [ ] Task checkbox\n')}
+                      className="px-1.5 py-0.5 bg-[#fbf6f0] border border-black/40 hover:border-black"
+                    >
+                      Checklist
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setContent(content + '\n> "Quoted reference"\n')}
+                      className="px-1.5 py-0.5 bg-[#fbf6f0] border border-black/40 hover:border-black"
+                    >
+                      Quote
+                    </button>
+                  </div>
+                </div>
                 <textarea
                   required
-                  rows={4}
+                  rows={5}
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
                   placeholder="Write the raw observation, line of dialogue, acoustic texture, or creative reference..."

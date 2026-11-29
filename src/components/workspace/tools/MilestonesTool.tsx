@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Milestone, ProjectMember } from '../../../types';
 import { api } from '../../../services/api';
-import { Flag, Plus, CheckCircle, Clock, Calendar, Maximize2, X, Trash2, CheckCircle2, User, ShieldCheck } from 'lucide-react';
+import { Flag, Plus, CheckCircle, Clock, Calendar, Maximize2, X, Trash2, CheckCircle2, User, ShieldCheck, Download, List, CalendarRange } from 'lucide-react';
 
 interface ToolProps {
   projectId: string;
@@ -17,6 +17,7 @@ export const MilestonesTool: React.FC<ToolProps> = ({
   const [milestones, setMilestones] = useState<Milestone[]>([]);
   const [loading, setLoading] = useState(true);
   const [createModal, setCreateModal] = useState(false);
+  const [viewMode, setViewMode] = useState<'timeline' | 'table'>('timeline');
 
   // Form states
   const [title, setTitle] = useState('');
@@ -26,6 +27,33 @@ export const MilestonesTool: React.FC<ToolProps> = ({
   const [deliverables, setDeliverables] = useState('');
   const [responsiblePerson, setResponsiblePerson] = useState('');
   const [approvalState, setApprovalState] = useState<'Pending Approval' | 'Approved' | 'Review Underway'>('Pending Approval');
+
+  const handleExportSchedule = () => {
+    if (milestones.length === 0) return;
+    let md = `# WINDERVALE PROJECT PRODUCTION SCHEDULE & TIMELINE GATES\n`;
+    md += `Project ID: ${projectId}\n`;
+    md += `Exported: ${new Date().toISOString()}\n`;
+    md += `Total Milestones: ${milestones.length}\n\n`;
+    md += `------------------------------------------------------------\n\n`;
+    milestones.forEach((m, idx) => {
+      md += `### Gate ${idx + 1}: ${m.title}\n`;
+      md += `- Due Date: ${m.due_date || 'Unspecified'}\n`;
+      md += `- Status: ${m.status.toUpperCase()} (${m.progress}%)\n`;
+      md += `- Approval State: ${m.approval_state || 'Pending'}\n`;
+      if (m.responsible_person) md += `- Responsible: ${m.responsible_person}\n`;
+      if (m.deliverables) md += `- Deliverables: ${m.deliverables}\n`;
+      md += `\n------------------------------------------------------------\n\n`;
+    });
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `production_schedule_${projectId}.md`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
 
   useEffect(() => {
     loadMilestones();
@@ -117,7 +145,17 @@ export const MilestonesTool: React.FC<ToolProps> = ({
           <h2 className="font-display font-black text-2xl sm:text-3xl text-black mt-1">MILESTONES &amp; GATES</h2>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            onClick={handleExportSchedule}
+            disabled={milestones.length === 0}
+            className="py-2 px-3 bg-white hover:bg-[#f3eae4] border-[2px] border-black font-mono text-xs uppercase font-bold text-black flex items-center gap-1.5 cursor-pointer shadow-[2px_2px_0px_#000] disabled:opacity-40"
+            title="Export production schedule sheet"
+          >
+            <Download className="w-3.5 h-3.5 text-black" />
+            <span>EXPORT SCHEDULE</span>
+          </button>
+
           {userRole !== 'viewer' && (
             <button
               onClick={() => setCreateModal(true)}
@@ -140,6 +178,35 @@ export const MilestonesTool: React.FC<ToolProps> = ({
           )}
         </div>
       </div>
+
+      {/* View Mode Toggle */}
+      {milestones.length > 0 && (
+        <div className="flex items-center justify-between border-b-[2px] border-black pb-2">
+          <span className="font-mono text-xs font-bold text-black uppercase">
+            CHRONOLOGICAL SCHEDULE ({milestones.length} GATES)
+          </span>
+          <div className="flex items-center gap-1 border border-black/30 bg-[#fbf6f0] p-0.5">
+            <button
+              onClick={() => setViewMode('timeline')}
+              className={`px-2 py-1 font-mono text-[10px] uppercase font-bold flex items-center gap-1 transition-colors cursor-pointer ${
+                viewMode === 'timeline' ? 'bg-black text-white' : 'text-black hover:bg-black/5'
+              }`}
+            >
+              <CalendarRange className="w-3 h-3" />
+              <span>TIMELINE</span>
+            </button>
+            <button
+              onClick={() => setViewMode('table')}
+              className={`px-2 py-1 font-mono text-[10px] uppercase font-bold flex items-center gap-1 transition-colors cursor-pointer ${
+                viewMode === 'table' ? 'bg-black text-white' : 'text-black hover:bg-black/5'
+              }`}
+            >
+              <List className="w-3 h-3" />
+              <span>TABLE</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Milestones Timeline */}
       {loading ? (

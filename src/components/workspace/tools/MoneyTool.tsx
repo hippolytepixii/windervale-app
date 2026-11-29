@@ -55,12 +55,14 @@ export const MoneyTool: React.FC<ToolProps> = ({
   }>({ totalRecoupable: 0, totalRecouped: 0, remainingToRecoup: 0 });
   const [transactions, setTransactions] = useState<FinancialTransaction[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'waterfall' | 'ledger' | 'payouts'>('waterfall');
+  const [activeTab, setActiveTab] = useState<'waterfall' | 'budget' | 'ledger' | 'payouts'>('waterfall');
   const [createModal, setCreateModal] = useState(false);
 
   // Form states
   const [type, setType] = useState<'funding' | 'expense' | 'payment' | 'revenue'>('expense');
   const [amount, setAmount] = useState('');
+  const [estimatedAmount, setEstimatedAmount] = useState('');
+  const [vendorName, setVendorName] = useState('');
   const [category, setCategory] = useState('Stock & Materials');
   const [description, setDescription] = useState('');
   const [transactionDate, setTransactionDate] = useState(new Date().toISOString().split('T')[0]);
@@ -132,11 +134,15 @@ export const MoneyTool: React.FC<ToolProps> = ({
         is_recoupable: isRecoupable ? 1 : 0,
         deduction_amount: deductionAmount ? parseFloat(deductionAmount) : 0,
         recipient_name: recipientName,
+        vendor_name: vendorName || undefined,
+        estimated_amount: estimatedAmount ? parseFloat(estimatedAmount) : undefined,
         collaborator_id: collaboratorId || undefined,
         receipt_url: receiptUrl || undefined,
         status: 'approved'
       });
       setAmount('');
+      setEstimatedAmount('');
+      setVendorName('');
       setDescription('');
       setRecipientName('');
       setCollaboratorId('');
@@ -264,7 +270,7 @@ export const MoneyTool: React.FC<ToolProps> = ({
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b-[2px] border-black pb-2">
+      <div className="flex flex-wrap items-center gap-2 border-b-[2px] border-black pb-2">
         <button
           onClick={() => setActiveTab('waterfall')}
           className={`px-3 py-1 font-mono text-[10px] uppercase font-bold border border-black cursor-pointer transition-colors ${
@@ -274,6 +280,16 @@ export const MoneyTool: React.FC<ToolProps> = ({
           }`}
         >
           TRANSPARENT WATERFALL CALCULATION
+        </button>
+        <button
+          onClick={() => setActiveTab('budget')}
+          className={`px-3 py-1 font-mono text-[10px] uppercase font-bold border border-black cursor-pointer transition-colors ${
+            activeTab === 'budget'
+              ? 'bg-black text-white'
+              : 'bg-[#fbf6f0] text-black hover:bg-white'
+          }`}
+        >
+          BUDGET &amp; ESTIMATES VS ACTUALS
         </button>
         <button
           onClick={() => setActiveTab('payouts')}
@@ -422,6 +438,124 @@ export const MoneyTool: React.FC<ToolProps> = ({
         </div>
       )}
 
+      {/* TAB: BUDGET & ESTIMATES VS ACTUALS */}
+      {activeTab === 'budget' && (
+        <div className="space-y-6">
+          <div className="border-[2px] border-black bg-white p-6 space-y-4 shadow-[2px_2px_0px_0px_#000]">
+            <div className="border-b border-black/15 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <span className="font-mono text-[10px] uppercase font-bold text-black tracking-wider flex items-center gap-1">
+                  <Calculator className="w-3.5 h-3.5" />
+                  CATEGORY BUDGET BENCHMARKS
+                </span>
+                <h3 className="font-fun font-bold text-lg text-black uppercase">
+                  Production Estimates vs Recorded Expenses
+                </h3>
+              </div>
+              <span className="font-mono text-[10px] text-black/60 uppercase">
+                Variance &amp; Overrun Safeguards
+              </span>
+            </div>
+
+            {/* Overall Budget Comparison Cards */}
+            {(() => {
+              const expenseTxs = transactions.filter(t => t.type === 'expense' || t.type === 'payment');
+              const catMap: { [cat: string]: { estimated: number; actual: number; count: number } } = {};
+              expenseTxs.forEach(t => {
+                const c = t.category || 'Production General';
+                if (!catMap[c]) catMap[c] = { estimated: 0, actual: 0, count: 0 };
+                catMap[c].actual += t.amount;
+                catMap[c].estimated += (t.estimated_amount && t.estimated_amount > 0 ? t.estimated_amount : t.amount);
+                catMap[c].count += 1;
+              });
+              const totalEst = Object.values(catMap).reduce((sum, c) => sum + c.estimated, 0);
+              const totalAct = Object.values(catMap).reduce((sum, c) => sum + c.actual, 0);
+              const variance = totalEst - totalAct;
+              const isOver = variance < 0;
+
+              return (
+                <div className="space-y-6">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 font-mono">
+                    <div className="p-4 bg-[#fbf6f0] border border-black/30">
+                      <span className="text-[10px] text-black/60 font-bold uppercase block">Total Estimated Budget</span>
+                      <p className="text-xl font-bold text-black mt-1">
+                        {currencySymbol} {totalEst.toLocaleString()}
+                      </p>
+                      <span className="text-[10px] text-black/50">Combined category allowances</span>
+                    </div>
+
+                    <div className="p-4 bg-[#fbf6f0] border border-black/30">
+                      <span className="text-[10px] text-black/60 font-bold uppercase block">Total Actual Production Spent</span>
+                      <p className="text-xl font-bold text-[#C84B31] mt-1">
+                        {currencySymbol} {totalAct.toLocaleString()}
+                      </p>
+                      <span className="text-[10px] text-black/50">{expenseTxs.length} expense transactions</span>
+                    </div>
+
+                    <div className="p-4 bg-[#fbf6f0] border border-black/30">
+                      <span className="text-[10px] text-black/60 font-bold uppercase block">Budget Variance (Margin)</span>
+                      <p className={`text-xl font-bold mt-1 ${isOver ? 'text-[#C84B31]' : 'text-[#2D7A4C]'}`}>
+                        {isOver ? '-' : '+'} {currencySymbol} {Math.abs(variance).toLocaleString()}
+                      </p>
+                      <span className="text-[10px] font-bold">
+                        {isOver ? 'OVER BUDGET ALLOCATION' : 'HEALTHY UNDER BUDGET'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Breakdown Table */}
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left font-mono text-xs border border-black">
+                      <thead className="bg-[#fbf6f0] border-b border-black uppercase text-[10px]">
+                        <tr>
+                          <th className="p-3">Expense Category</th>
+                          <th className="p-3">Entries</th>
+                          <th className="p-3 text-right">Target / Est. Budget</th>
+                          <th className="p-3 text-right">Actual Spent</th>
+                          <th className="p-3 text-right">Variance</th>
+                          <th className="p-3 text-center">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-black/15">
+                        {Object.keys(catMap).length === 0 ? (
+                          <tr>
+                            <td colSpan={6} className="p-6 text-center text-black/50">
+                              No expense records or budget estimates entered yet. Record an expense with target estimate to benchmark.
+                            </td>
+                          </tr>
+                        ) : (
+                          Object.entries(catMap).map(([cat, data]) => {
+                            const diff = data.estimated - data.actual;
+                            const over = diff < 0;
+                            const pct = data.estimated > 0 ? Math.min(100, Math.round((data.actual / data.estimated) * 100)) : 100;
+                            return (
+                              <tr key={cat} className="hover:bg-[#fbf6f0]">
+                                <td className="p-3 font-fun font-bold text-sm text-black">{cat}</td>
+                                <td className="p-3 text-black/60">{data.count}</td>
+                                <td className="p-3 text-right font-bold">{currencySymbol} {data.estimated.toLocaleString()}</td>
+                                <td className="p-3 text-right text-[#C84B31] font-bold">{currencySymbol} {data.actual.toLocaleString()}</td>
+                                <td className={`p-3 text-right font-bold ${over ? 'text-[#C84B31]' : 'text-[#2D7A4C]'}`}>
+                                  {over ? '-' : '+'} {currencySymbol} {Math.abs(diff).toLocaleString()}
+                                </td>
+                                <td className="p-3 text-center">
+                                  <span className={`px-2 py-0.5 text-[9px] font-bold uppercase border border-black ${over ? 'bg-[#C84B31] text-white' : 'bg-[#2D7A4C] text-white'}`}>
+                                    {over ? 'OVER BUDGET' : `${pct}% USED`}
+                                  </span>
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        </div>
+      )}
+
       {/* TAB 2: PAYOUTS & STATEMENTS */}
       {activeTab === 'payouts' && (
         <div className="border-[2px] border-black bg-white p-6 space-y-4 shadow-[2px_2px_0px_0px_#000]">
@@ -507,10 +641,24 @@ export const MoneyTool: React.FC<ToolProps> = ({
                       <h4 className="font-fun font-bold text-sm text-black">
                         {t.category} {t.description ? ` - ${t.description}` : ''}
                       </h4>
-                      <span className="text-[10px] text-black/60">
-                        {t.transaction_date} &middot; Recorded by {t.recorder_name || 'Collaborator'}
-                        {t.is_recoupable === 1 ? ' &middot; [RECOUPABLE]' : ''}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2 mt-0.5 text-[10px] text-black/60">
+                        <span>{t.transaction_date} &middot; Recorded by {t.recorder_name || 'Collaborator'}</span>
+                        {t.vendor_name && <span className="font-bold text-black">&middot; Vendor: {t.vendor_name}</span>}
+                        {t.estimated_amount !== undefined && t.estimated_amount !== null && (
+                          <span className="text-zinc-600 font-bold">&middot; Target Est: {currencySymbol} {t.estimated_amount.toLocaleString()}</span>
+                        )}
+                        {t.is_recoupable === 1 && <span className="px-1 py-0.2 bg-black text-white font-bold text-[8px] uppercase">[RECOUPABLE]</span>}
+                        {t.receipt_url && (
+                          <a
+                            href={t.receipt_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-black font-bold underline hover:text-[#C84B31] ml-1"
+                          >
+                            [RECEIPT / INVOICE &rarr;]
+                          </a>
+                        )}
+                      </div>
                     </div>
                   </div>
 
@@ -585,7 +733,7 @@ export const MoneyTool: React.FC<ToolProps> = ({
 
                 <div>
                   <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
-                    Amount ({currency}) *
+                    Actual Amount ({currency}) *
                   </label>
                   <input
                     type="number"
@@ -600,31 +748,63 @@ export const MoneyTool: React.FC<ToolProps> = ({
                 </div>
               </div>
 
-              <div>
-                <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
-                  Category *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="w-full p-2.5 bg-white border-[2px] border-black font-fun text-sm text-black focus:outline-none"
-                  placeholder="e.g. Film Stock, Studio Rental, Sound Design, Grant Funding"
-                />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                    Category *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                    className="w-full p-2.5 bg-white border-[2px] border-black font-fun text-sm text-black focus:outline-none"
+                    placeholder="e.g. Stock & Materials, Sound, Studio"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                    Estimated / Target Budget ({currency})
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={estimatedAmount}
+                    onChange={(e) => setEstimatedAmount(e.target.value)}
+                    className="w-full p-2.5 bg-white border-[2px] border-black font-mono text-sm text-black focus:outline-none"
+                    placeholder="e.g. 20000"
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
-                  Description / Payee
-                </label>
-                <input
-                  type="text"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="w-full p-2.5 bg-white border-[2px] border-black font-fun text-sm text-black focus:outline-none"
-                  placeholder="e.g. 5 Rolls 16mm Vision3 250D from Kodak"
-                />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                    Vendor / Supplier
+                  </label>
+                  <input
+                    type="text"
+                    value={vendorName}
+                    onChange={(e) => setVendorName(e.target.value)}
+                    className="w-full p-2.5 bg-white border-[2px] border-black font-fun text-sm text-black focus:outline-none"
+                    placeholder="e.g. Kodak Motion Picture, ARRI Rental"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                    Description / Purpose
+                  </label>
+                  <input
+                    type="text"
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    className="w-full p-2.5 bg-white border-[2px] border-black font-fun text-sm text-black focus:outline-none"
+                    placeholder="e.g. 5 Rolls 16mm Vision3 250D"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
