@@ -372,6 +372,7 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
             onEnterFocus={() => {}}
             isFocusMode={true}
             onRefreshProject={loadProject}
+            onNavigateModule={(mod) => setActiveModule(mod as any)}
           />
         );
       case '01_CREW':
@@ -876,11 +877,20 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
               <Layers className="w-3.5 h-3.5 text-white" />
               Workspace Modules
             </span>
-            <span className="text-white/70">00 &ndash; 12</span>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setActiveModule('CUSTOM_WORKSPACE')}
+                className="px-2 py-0.5 bg-[#722F37] hover:bg-[#58111A] text-white border border-white/40 font-mono text-[9px] uppercase font-bold flex items-center gap-1 cursor-pointer transition-colors shadow-[1px_1px_0px_#fff]"
+                title="Open Custom Workspace & Atelier"
+              >
+                <span>+ WORKSPACE</span>
+              </button>
+              <span className="text-white/70">00 &ndash; 12</span>
+            </div>
           </div>
 
           {/* The 13 Tool Navigation Items */}
-          <div className="flex-1 divide-y divide-black/15">
+          <div className="flex-1 divide-y divide-black/15 overflow-y-auto">
             {MODULES.map((m) => {
               const isSelected = (activeModule || '00_PROJECT') === m.key;
               const hasPendingAction = pendingActions.some(a => a.link_tool?.toLowerCase() === m.title.toLowerCase());
@@ -941,38 +951,38 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
                 </button>
               );
             })}
+          </div>
 
-            {/* Distinct Wine Red Custom Workspace Option at End of Module Section */}
-            <div className="p-2 bg-[#fbf6f0] border-t-2 border-black">
-              <button
-                onClick={() => setActiveModule('CUSTOM_WORKSPACE')}
-                className={`w-full p-3 text-left transition-all flex items-center justify-between group cursor-pointer focus:outline-none border-[2px] border-black shadow-[2px_2px_0px_#000] ${
-                  activeModule === 'CUSTOM_WORKSPACE'
-                    ? 'bg-[#58111A] text-white ring-2 ring-white'
-                    : 'bg-[#722F37] text-white hover:bg-[#58111A]'
-                }`}
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="font-mono text-xs font-bold px-2 py-0.5 bg-white text-[#722F37] border border-black shrink-0">
-                    +
-                  </span>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <h4 className="font-arthouse font-bold text-xs uppercase tracking-wider truncate text-white">
-                        + ADD WORKSPACE
-                      </h4>
-                      <span className="px-1 py-0.2 bg-white/20 text-white font-mono text-[8px] uppercase font-bold shrink-0">
-                        OPEN
-                      </span>
-                    </div>
-                    <p className="font-fun italic text-[11px] truncate text-white/80">
-                      Freeform docs, uploads &amp; practice
-                    </p>
+          {/* Sticky Wine Red Custom Workspace Pinned at Bottom of Sidebar */}
+          <div className="p-2.5 bg-[#fbf6f0] border-t-[2px] border-black shrink-0">
+            <button
+              onClick={() => setActiveModule('CUSTOM_WORKSPACE')}
+              className={`w-full p-3 text-left transition-all flex items-center justify-between group cursor-pointer focus:outline-none border-[2px] border-black shadow-[2px_2px_0px_#000] ${
+                activeModule === 'CUSTOM_WORKSPACE'
+                  ? 'bg-[#58111A] text-white ring-2 ring-white'
+                  : 'bg-[#722F37] text-white hover:bg-[#58111A]'
+              }`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="font-mono text-xs font-bold px-2 py-0.5 bg-white text-[#722F37] border border-black shrink-0">
+                  +
+                </span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <h4 className="font-arthouse font-bold text-xs uppercase tracking-wider truncate text-white">
+                      + ADD WORKSPACE
+                    </h4>
+                    <span className="px-1.5 py-0.2 bg-white/20 text-white font-mono text-[8px] uppercase font-bold shrink-0">
+                      OPEN
+                    </span>
                   </div>
+                  <p className="font-fun italic text-[11px] truncate text-white/80">
+                    Freeform docs, uploads &amp; practice
+                  </p>
                 </div>
-                <ChevronRight className="w-4 h-4 text-white/70 group-hover:text-white group-hover:translate-x-0.5 shrink-0 transition-transform" />
-              </button>
-            </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-white/70 group-hover:text-white group-hover:translate-x-0.5 shrink-0 transition-transform" />
+            </button>
           </div>
         </aside>
       )}

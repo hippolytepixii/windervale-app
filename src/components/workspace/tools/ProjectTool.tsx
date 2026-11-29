@@ -589,6 +589,14 @@ export const ProjectTool: React.FC<ToolProps> = ({
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <button
+                  onClick={() => onNavigateModule?.('CUSTOM_WORKSPACE')}
+                  className="px-3 py-1 bg-[#722F37] hover:bg-[#58111A] text-white border border-black font-mono text-xs uppercase font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-[1px_1px_0px_#000]"
+                  title="Open Custom Workspace (Docs, Uploads, Practice)"
+                >
+                  <Sparkles className="w-3 h-3 text-white" />
+                  <span>✦ CUSTOM WORKSPACE</span>
+                </button>
+                <button
                   onClick={() => setQuickActionModal('task')}
                   className="px-3 py-1 bg-[#fbf6f0] hover:bg-black hover:text-white border border-black font-mono text-xs uppercase font-bold text-black transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
@@ -977,6 +985,15 @@ export const ProjectTool: React.FC<ToolProps> = ({
                     className="font-bold text-black hover:underline cursor-pointer"
                   >
                     Releases &rarr;
+                  </button>
+                </div>
+                <div className="flex items-center justify-between pt-1 border-t border-black/15">
+                  <span className="text-[#722F37] font-bold">✦ WORKSPACE:</span>
+                  <button
+                    onClick={() => onNavigateModule?.('CUSTOM_WORKSPACE')}
+                    className="font-bold text-[#722F37] hover:underline cursor-pointer"
+                  >
+                    Atelier &rarr;
                   </button>
                 </div>
               </div>
