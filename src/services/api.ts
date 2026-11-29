@@ -1304,4 +1304,64 @@ export const api = {
     });
     return handleResponse(res);
   },
+
+  // Custom Workspace (Docs, Files, Practice Notes, Checklists)
+  async getCustomWorkspaceItems(projectId: string): Promise<{ items: any[] }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/custom-workspace`, {
+      headers: getHeaders(true),
+    });
+    return handleResponse(res);
+  },
+
+  async createCustomWorkspaceItem(
+    projectId: string,
+    data: {
+      item_type: 'doc' | 'file' | 'practice_note' | 'checklist';
+      title: string;
+      content?: string;
+      file_url?: string;
+      file_type?: string;
+      file_size?: number;
+      tags?: string[];
+      color?: string;
+      is_pinned?: boolean;
+    }
+  ): Promise<{ item: any }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/custom-workspace`, {
+      method: 'POST',
+      headers: getHeaders(true),
+      body: JSON.stringify(data),
+    });
+    return handleResponse(res);
+  },
+
+  async updateCustomWorkspaceItem(
+    projectId: string,
+    id: string,
+    data: Partial<{
+      title: string;
+      content: string;
+      file_url: string;
+      file_type: string;
+      file_size: number;
+      tags: string[];
+      color: string;
+      is_pinned: boolean;
+    }>
+  ): Promise<{ item: any }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/custom-workspace/${id}`, {
+      method: 'PUT',
+      headers: getHeaders(true),
+      body: JSON.stringify(data),
+    });
+    return handleResponse(res);
+  },
+
+  async deleteCustomWorkspaceItem(projectId: string, id: string): Promise<{ success: boolean; message: string }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/custom-workspace/${id}`, {
+      method: 'DELETE',
+      headers: getHeaders(true),
+    });
+    return handleResponse(res);
+  },
 };

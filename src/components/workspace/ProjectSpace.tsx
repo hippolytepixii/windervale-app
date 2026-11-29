@@ -28,6 +28,7 @@ import { DistributionTool } from './tools/DistributionTool';
 import { CreditsTool } from './tools/CreditsTool';
 import { OutcomeTool } from './tools/OutcomeTool';
 import { MemoryTool } from './tools/MemoryTool';
+import { CustomWorkspaceTool } from './tools/CustomWorkspaceTool';
 
 interface ProjectSpaceProps {
   projectId: string;
@@ -48,7 +49,15 @@ export type ModuleKey =
   | '09_DISTRIBUTION'
   | '10_CREDITS'
   | '11_OUTCOME'
-  | '12_MEMORY';
+  | '12_MEMORY'
+  | 'CUSTOM_WORKSPACE';
+
+export const CUSTOM_WORKSPACE_MODULE = {
+  key: 'CUSTOM_WORKSPACE' as ModuleKey,
+  num: '✦',
+  title: 'WORKSPACE',
+  subtitle: 'Freeform docs, file uploads & practice'
+};
 
 const SENSITIVE_MODULES: ModuleKey[] = [
   '02_RIGHTS',
@@ -489,6 +498,16 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
             isFocusMode={true}
           />
         );
+      case 'CUSTOM_WORKSPACE':
+        return (
+          <CustomWorkspaceTool
+            projectId={projectId}
+            members={members}
+            userRole={userRole}
+            onEnterFocus={() => {}}
+            isFocusMode={true}
+          />
+        );
       default:
         return null;
     }
@@ -671,10 +690,14 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
 
   // Module sequence calculations for navigation
   const currentModuleKey = activeModule || '00_PROJECT';
-  const currentMod = MODULES.find((m) => m.key === currentModuleKey);
+  const currentMod = currentModuleKey === 'CUSTOM_WORKSPACE'
+    ? CUSTOM_WORKSPACE_MODULE
+    : (MODULES.find((m) => m.key === currentModuleKey) || MODULES[0]);
   const currentModuleIndex = MODULES.findIndex((m) => m.key === currentModuleKey);
   const prevModule = currentModuleIndex > 0 ? MODULES[currentModuleIndex - 1] : null;
-  const nextModule = currentModuleIndex < MODULES.length - 1 ? MODULES[currentModuleIndex + 1] : null;
+  const nextModule = currentModuleIndex >= 0 && currentModuleIndex < MODULES.length - 1
+    ? MODULES[currentModuleIndex + 1]
+    : (currentModuleKey === '12_MEMORY' ? CUSTOM_WORKSPACE_MODULE : null);
 
   // Small, pretty wine-red arrow strictly at the end of the tool (never floats or gets in between content)
   const renderEndOfToolNavigation = () => {
@@ -918,6 +941,38 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
                 </button>
               );
             })}
+
+            {/* Distinct Wine Red Custom Workspace Option at End of Module Section */}
+            <div className="p-2 bg-[#fbf6f0] border-t-2 border-black">
+              <button
+                onClick={() => setActiveModule('CUSTOM_WORKSPACE')}
+                className={`w-full p-3 text-left transition-all flex items-center justify-between group cursor-pointer focus:outline-none border-[2px] border-black shadow-[2px_2px_0px_#000] ${
+                  activeModule === 'CUSTOM_WORKSPACE'
+                    ? 'bg-[#58111A] text-white ring-2 ring-white'
+                    : 'bg-[#722F37] text-white hover:bg-[#58111A]'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="font-mono text-xs font-bold px-2 py-0.5 bg-white text-[#722F37] border border-black shrink-0">
+                    +
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <h4 className="font-arthouse font-bold text-xs uppercase tracking-wider truncate text-white">
+                        + ADD WORKSPACE
+                      </h4>
+                      <span className="px-1 py-0.2 bg-white/20 text-white font-mono text-[8px] uppercase font-bold shrink-0">
+                        OPEN
+                      </span>
+                    </div>
+                    <p className="font-fun italic text-[11px] truncate text-white/80">
+                      Freeform docs, uploads &amp; practice
+                    </p>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-white/70 group-hover:text-white group-hover:translate-x-0.5 shrink-0 transition-transform" />
+              </button>
+            </div>
           </div>
         </aside>
       )}
@@ -1073,7 +1128,9 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
                   <span>Modules</span>
                 </button>
               )}
-              <span className="font-mono text-sm font-bold px-2.5 py-1 bg-black text-white border-[2px] border-black">
+              <span className={`font-mono text-sm font-bold px-2.5 py-1 border-[2px] border-black ${
+                currentMod?.key === 'CUSTOM_WORKSPACE' ? 'bg-[#722F37] text-white' : 'bg-black text-white'
+              }`}>
                 {currentMod?.num}
               </span>
               <div>
@@ -1152,7 +1209,9 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
   // MOBILE VIEW: FOCUSED WORKFLOW
   // -----------------------------------------------------------------
   if (activeModule) {
-    const currentMod = MODULES.find((m) => m.key === activeModule);
+    const currentMod = activeModule === 'CUSTOM_WORKSPACE'
+      ? CUSTOM_WORKSPACE_MODULE
+      : MODULES.find((m) => m.key === activeModule);
     return (
       <div className="flex flex-col min-h-full p-4 space-y-4 animate-editorial-fade bg-white">
         {/* Module Top Header with <- PROJECT SPACE */}
@@ -1165,7 +1224,9 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
             <span>&larr; PROJECT SPACE</span>
           </button>
           <div className="flex items-center gap-2">
-            <span className="font-mono text-[10px] px-2 py-0.5 bg-black border border-black text-white font-bold">
+            <span className={`font-mono text-[10px] px-2 py-0.5 border border-black font-bold ${
+              currentMod?.key === 'CUSTOM_WORKSPACE' ? 'bg-[#722F37] text-white' : 'bg-black text-white'
+            }`}>
               {currentMod?.num}
             </span>
             <span className="font-arthouse font-bold text-sm text-black tracking-wider uppercase">
@@ -1319,6 +1380,36 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
               <ChevronRight className="w-4 h-4 text-black/40 group-hover:text-black group-hover:translate-x-0.5 transition-all" />
             </button>
           ))}
+
+          {/* Distinct Wine Red Custom Workspace Option at End of Module Grid */}
+          <button
+            onClick={() => setActiveModule('CUSTOM_WORKSPACE')}
+            className={`col-span-1 sm:col-span-2 p-3.5 border-[2px] border-black transition-all flex items-center justify-between group cursor-pointer focus:outline-none shadow-[2px_2px_0px_#000] ${
+              activeModule === 'CUSTOM_WORKSPACE'
+                ? 'bg-[#58111A] text-white ring-2 ring-white'
+                : 'bg-[#722F37] text-white hover:bg-[#58111A]'
+            }`}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="font-mono text-xs font-bold px-2.5 py-1 bg-white text-[#722F37] border border-black select-none shrink-0">
+                +
+              </span>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h4 className="font-arthouse font-bold text-sm text-white tracking-wider uppercase truncate">
+                    + ADD WORKSPACE (CUSTOM ATELIER)
+                  </h4>
+                  <span className="px-1.5 py-0.5 bg-white text-[#722F37] font-mono text-[9px] uppercase font-bold shrink-0">
+                    OPEN
+                  </span>
+                </div>
+                <p className="font-fun italic text-xs text-white/85 truncate">
+                  Freeform docs, file uploads, practice drills &amp; checklists
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="w-4 h-4 text-white/70 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
+          </button>
         </div>
       </div>
 

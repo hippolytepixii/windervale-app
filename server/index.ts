@@ -3708,6 +3708,139 @@ app.delete('/api/projects/:projectId/workspace/discussions/:id', authenticate, r
 });
 
 // -------------------------------------------------------------
+// CUSTOM OPEN WORKSPACE (DOCS, FILES, PRACTICE NOTES, CHECKLISTS)
+// -------------------------------------------------------------
+
+app.get('/api/projects/:projectId/custom-workspace', authenticate, requireProjectAccess('viewer'), (req: AuthRequest, res: Response) => {
+  const items = db.prepare(`
+    SELECT * FROM custom_workspace_items
+    WHERE project_id = ?
+    ORDER BY is_pinned DESC, updated_at DESC
+  `).all(req.params.projectId) as any[];
+
+  return res.json({
+    items: items.map(it => ({
+      ...it,
+      tags: safeParseJson(it.tags, []),
+      is_pinned: Boolean(it.is_pinned)
+    }))
+  });
+});
+
+app.post('/api/projects/:projectId/custom-workspace', authenticate, requireProjectAccess('member'), (req: AuthRequest, res: Response) => {
+  const { item_type, title, content, file_url, file_type, file_size, tags, color, is_pinned } = req.body;
+  if (!title || typeof title !== 'string' || !title.trim()) {
+    return res.status(400).json({ error: 'Item title is required' });
+  }
+
+  const id = generateId('cws');
+  const now = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO custom_workspace_items (
+      id, project_id, item_type, title, content, file_url, file_type,
+      file_size, tags, color, is_pinned, created_by, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    id,
+    req.params.projectId,
+    item_type || 'doc',
+    title.trim(),
+    content || '',
+    file_url || null,
+    file_type || null,
+    Number(file_size) || 0,
+    JSON.stringify(tags || []),
+    color || '#722F37',
+    is_pinned ? 1 : 0,
+    req.user!.id,
+    now,
+    now
+  );
+
+  logWorkspaceActivity(
+    req.params.projectId,
+    req.params.projectId,
+    req.user!.id,
+    req.user!.name,
+    'custom_workspace_item_created',
+    `Added custom ${item_type || 'item'}: "${title.trim()}"`
+  );
+
+  const created = db.prepare('SELECT * FROM custom_workspace_items WHERE id = ?').get(id) as any;
+  return res.status(201).json({
+    item: {
+      ...created,
+      tags: safeParseJson(created.tags, []),
+      is_pinned: Boolean(created.is_pinned)
+    }
+  });
+});
+
+app.put('/api/projects/:projectId/custom-workspace/:id', authenticate, requireProjectAccess('member'), (req: AuthRequest, res: Response) => {
+  const { title, content, file_url, file_type, file_size, tags, color, is_pinned } = req.body;
+  const existing = db.prepare('SELECT * FROM custom_workspace_items WHERE id = ? AND project_id = ?').get(req.params.id, req.params.projectId) as any;
+  if (!existing) {
+    return res.status(404).json({ error: 'Workspace item not found' });
+  }
+
+  const now = new Date().toISOString();
+  db.prepare(`
+    UPDATE custom_workspace_items
+    SET title = COALESCE(?, title),
+        content = COALESCE(?, content),
+        file_url = COALESCE(?, file_url),
+        file_type = COALESCE(?, file_type),
+        file_size = COALESCE(?, file_size),
+        tags = COALESCE(?, tags),
+        color = COALESCE(?, color),
+        is_pinned = COALESCE(?, is_pinned),
+        updated_at = ?
+    WHERE id = ? AND project_id = ?
+  `).run(
+    title !== undefined ? title : null,
+    content !== undefined ? content : null,
+    file_url !== undefined ? file_url : null,
+    file_type !== undefined ? file_type : null,
+    file_size !== undefined ? Number(file_size) : null,
+    tags !== undefined ? JSON.stringify(tags) : null,
+    color !== undefined ? color : null,
+    is_pinned !== undefined ? (is_pinned ? 1 : 0) : null,
+    now,
+    req.params.id,
+    req.params.projectId
+  );
+
+  const updated = db.prepare('SELECT * FROM custom_workspace_items WHERE id = ?').get(req.params.id) as any;
+  return res.json({
+    item: {
+      ...updated,
+      tags: safeParseJson(updated.tags, []),
+      is_pinned: Boolean(updated.is_pinned)
+    }
+  });
+});
+
+app.delete('/api/projects/:projectId/custom-workspace/:id', authenticate, requireProjectAccess('member'), (req: AuthRequest, res: Response) => {
+  const existing = db.prepare('SELECT id, title, item_type FROM custom_workspace_items WHERE id = ? AND project_id = ?').get(req.params.id, req.params.projectId) as any;
+  if (!existing) {
+    return res.status(404).json({ error: 'Workspace item not found' });
+  }
+
+  db.prepare('DELETE FROM custom_workspace_items WHERE id = ?').run(req.params.id);
+
+  logWorkspaceActivity(
+    req.params.projectId,
+    req.params.projectId,
+    req.user!.id,
+    req.user!.name,
+    'custom_workspace_item_deleted',
+    `Deleted custom ${existing.item_type || 'item'}: "${existing.title}"`
+  );
+
+  return res.json({ success: true, message: 'Item deleted' });
+});
+
+// -------------------------------------------------------------
 // LIBRARY
 // -------------------------------------------------------------
 

@@ -669,6 +669,25 @@ export function initializeDatabase() {
       FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
       FOREIGN KEY (recorded_by) REFERENCES users(id) ON DELETE CASCADE
     );
+
+    -- 16. Custom Open Workspace Items (Docs, Files, Practice Notes, Checklists)
+    CREATE TABLE IF NOT EXISTS custom_workspace_items (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL,
+      item_type TEXT NOT NULL, -- 'doc', 'file', 'practice_note', 'checklist'
+      title TEXT NOT NULL,
+      content TEXT,
+      file_url TEXT,
+      file_type TEXT,
+      file_size INTEGER DEFAULT 0,
+      tags TEXT,
+      color TEXT,
+      is_pinned INTEGER DEFAULT 0,
+      created_by TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+    );
   `);
 
   // Safe incremental migrations for existing databases
@@ -929,6 +948,29 @@ export function initializeDatabase() {
   safeAddColumn('studio_assets', 'technical_specifications', 'TEXT');
   safeAddColumn('studio_assets', 'distribution_eligible', 'INTEGER DEFAULT 0');
   safeAddColumn('studio_assets', 'verification_checklist', 'TEXT');
+
+  // 16. Custom Open Workspace Items Table (Safe Check)
+  try {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS custom_workspace_items (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL,
+        item_type TEXT NOT NULL,
+        title TEXT NOT NULL,
+        content TEXT,
+        file_url TEXT,
+        file_type TEXT,
+        file_size INTEGER DEFAULT 0,
+        tags TEXT,
+        color TEXT,
+        is_pinned INTEGER DEFAULT 0,
+        created_by TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+      );
+    `);
+  } catch {}
 
   // In production database, purge fake demo users only if real registered members exist
   if (!isTestRun) {
