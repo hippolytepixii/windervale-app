@@ -2484,6 +2484,184 @@ app.delete('/api/projects/:projectId/workspace/studio/:id', authenticate, requir
 });
 
 // -------------------------------------------------------------
+// MODULE 06: STUDIO DAW & CREATIVE SUITE INTEGRATIONS
+// (Ableton, Logic Pro, FL Studio, Pro Tools, DaVinci Resolve, Premiere, etc.)
+// -------------------------------------------------------------
+
+app.get('/api/projects/:projectId/workspace/studio/daw-sessions', authenticate, requireProjectAccess('viewer'), (req: AuthRequest, res: Response) => {
+  const sessions = db.prepare(`
+    SELECT s.*, u.name as creator_name
+    FROM studio_daw_sessions s
+    JOIN users u ON u.id = s.created_by
+    WHERE s.project_id = ?
+    ORDER BY s.updated_at DESC
+  `).all(req.params.projectId) as any[];
+
+  return res.json({
+    sessions: sessions.map(s => ({
+      ...s,
+      plugins_used: safeParseJson(s.plugins_used, []),
+      stems_manifest: safeParseJson(s.stems_manifest, [])
+    }))
+  });
+});
+
+app.post('/api/projects/:projectId/workspace/studio/daw-sessions', authenticate, requireProjectAccess('member'), (req: AuthRequest, res: Response) => {
+  const {
+    title, software, project_file_name, session_version, storage_type,
+    storage_url, local_path, cloud_provider, bpm, key_signature,
+    sample_rate, bit_depth, time_signature, video_resolution, frame_rate,
+    color_space, plugins_used, stems_manifest, checksum_sha256,
+    backup_status, rights_asset_id, lead_creative_id, notes
+  } = req.body;
+
+  if (!title || !software) {
+    return res.status(400).json({ error: 'Session title and software are required' });
+  }
+
+  const id = generateId('daw');
+  const now = new Date().toISOString();
+
+  db.prepare(`
+    INSERT INTO studio_daw_sessions (
+      id, project_id, title, software, project_file_name, session_version,
+      storage_type, storage_url, local_path, cloud_provider, bpm, key_signature,
+      sample_rate, bit_depth, time_signature, video_resolution, frame_rate,
+      color_space, plugins_used, stems_manifest, checksum_sha256, backup_status,
+      rights_asset_id, lead_creative_id, notes, created_by, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    id, req.params.projectId, title.trim(), software, project_file_name || null,
+    session_version || 'v1.0', storage_type || 'upload', storage_url || null,
+    local_path || null, cloud_provider || null, bpm ? Number(bpm) : null,
+    key_signature || null, sample_rate || null, bit_depth || null,
+    time_signature || null, video_resolution || null, frame_rate || null,
+    color_space || null, JSON.stringify(plugins_used || []),
+    JSON.stringify(stems_manifest || []), checksum_sha256 || null,
+    backup_status || 'verified', rights_asset_id || null,
+    lead_creative_id || null, notes || '', req.user!.id, now, now
+  );
+
+  logWorkspaceActivity(
+    null, req.params.projectId, req.user!.id, req.user!.name,
+    'daw_session_connected',
+    `Connected ${software.toUpperCase()} project: "${title.trim()}" (${session_version || 'v1.0'})`
+  );
+
+  const created = db.prepare(`
+    SELECT s.*, u.name as creator_name
+    FROM studio_daw_sessions s
+    JOIN users u ON u.id = s.created_by
+    WHERE s.id = ?
+  `).get(id) as any;
+
+  return res.status(201).json({
+    session: {
+      ...created,
+      plugins_used: safeParseJson(created.plugins_used, []),
+      stems_manifest: safeParseJson(created.stems_manifest, [])
+    }
+  });
+});
+
+app.put('/api/projects/:projectId/workspace/studio/daw-sessions/:id', authenticate, requireProjectAccess('member'), (req: AuthRequest, res: Response) => {
+  const {
+    title, software, project_file_name, session_version, storage_type,
+    storage_url, local_path, cloud_provider, bpm, key_signature,
+    sample_rate, bit_depth, time_signature, video_resolution, frame_rate,
+    color_space, plugins_used, stems_manifest, checksum_sha256,
+    backup_status, rights_asset_id, lead_creative_id, notes
+  } = req.body;
+
+  const existing = db.prepare('SELECT * FROM studio_daw_sessions WHERE id = ? AND project_id = ?').get(req.params.id, req.params.projectId) as any;
+  if (!existing) {
+    return res.status(404).json({ error: 'DAW session not found' });
+  }
+
+  const now = new Date().toISOString();
+  db.prepare(`
+    UPDATE studio_daw_sessions SET
+      title = COALESCE(?, title),
+      software = COALESCE(?, software),
+      project_file_name = COALESCE(?, project_file_name),
+      session_version = COALESCE(?, session_version),
+      storage_type = COALESCE(?, storage_type),
+      storage_url = COALESCE(?, storage_url),
+      local_path = COALESCE(?, local_path),
+      cloud_provider = COALESCE(?, cloud_provider),
+      bpm = COALESCE(?, bpm),
+      key_signature = COALESCE(?, key_signature),
+      sample_rate = COALESCE(?, sample_rate),
+      bit_depth = COALESCE(?, bit_depth),
+      time_signature = COALESCE(?, time_signature),
+      video_resolution = COALESCE(?, video_resolution),
+      frame_rate = COALESCE(?, frame_rate),
+      color_space = COALESCE(?, color_space),
+      plugins_used = COALESCE(?, plugins_used),
+      stems_manifest = COALESCE(?, stems_manifest),
+      checksum_sha256 = COALESCE(?, checksum_sha256),
+      backup_status = COALESCE(?, backup_status),
+      rights_asset_id = COALESCE(?, rights_asset_id),
+      lead_creative_id = COALESCE(?, lead_creative_id),
+      notes = COALESCE(?, notes),
+      updated_at = ?
+    WHERE id = ? AND project_id = ?
+  `).run(
+    title !== undefined ? title : null,
+    software !== undefined ? software : null,
+    project_file_name !== undefined ? project_file_name : null,
+    session_version !== undefined ? session_version : null,
+    storage_type !== undefined ? storage_type : null,
+    storage_url !== undefined ? storage_url : null,
+    local_path !== undefined ? local_path : null,
+    cloud_provider !== undefined ? cloud_provider : null,
+    bpm !== undefined ? (bpm ? Number(bpm) : null) : null,
+    key_signature !== undefined ? key_signature : null,
+    sample_rate !== undefined ? sample_rate : null,
+    bit_depth !== undefined ? bit_depth : null,
+    time_signature !== undefined ? time_signature : null,
+    video_resolution !== undefined ? video_resolution : null,
+    frame_rate !== undefined ? frame_rate : null,
+    color_space !== undefined ? color_space : null,
+    plugins_used !== undefined ? JSON.stringify(plugins_used) : null,
+    stems_manifest !== undefined ? JSON.stringify(stems_manifest) : null,
+    checksum_sha256 !== undefined ? checksum_sha256 : null,
+    backup_status !== undefined ? backup_status : null,
+    rights_asset_id !== undefined ? rights_asset_id : null,
+    lead_creative_id !== undefined ? lead_creative_id : null,
+    notes !== undefined ? notes : null,
+    now,
+    req.params.id,
+    req.params.projectId
+  );
+
+  const updated = db.prepare(`
+    SELECT s.*, u.name as creator_name
+    FROM studio_daw_sessions s
+    JOIN users u ON u.id = s.created_by
+    WHERE s.id = ?
+  `).get(req.params.id) as any;
+
+  return res.json({
+    session: {
+      ...updated,
+      plugins_used: safeParseJson(updated.plugins_used, []),
+      stems_manifest: safeParseJson(updated.stems_manifest, [])
+    }
+  });
+});
+
+app.delete('/api/projects/:projectId/workspace/studio/daw-sessions/:id', authenticate, requireProjectAccess('member'), (req: AuthRequest, res: Response) => {
+  const existing = db.prepare('SELECT id, title, software FROM studio_daw_sessions WHERE id = ? AND project_id = ?').get(req.params.id, req.params.projectId) as any;
+  if (!existing) {
+    return res.status(404).json({ error: 'DAW session not found' });
+  }
+
+  db.prepare('DELETE FROM studio_daw_sessions WHERE id = ?').run(req.params.id);
+  return res.json({ success: true, message: 'DAW session unlinked' });
+});
+
+// -------------------------------------------------------------
 // MODULE 07: MILESTONES (Timeline & Deliverable Stages)
 // -------------------------------------------------------------
 

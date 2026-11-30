@@ -688,6 +688,39 @@ export function initializeDatabase() {
       updated_at TEXT NOT NULL,
       FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
     );
+
+    -- 17. Studio DAW & Creative Suite Projects (Ableton, Logic, FL Studio, Pro Tools, DaVinci, Premiere, etc.)
+    CREATE TABLE IF NOT EXISTS studio_daw_sessions (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      software TEXT NOT NULL, -- 'ableton', 'logic', 'fl_studio', 'pro_tools', 'davinci_resolve', 'premiere_pro', 'after_effects', 'reaper', 'cubase', 'other'
+      project_file_name TEXT,
+      session_version TEXT DEFAULT 'v1.0',
+      storage_type TEXT NOT NULL, -- 'upload', 'cloud_sync', 'local_path'
+      storage_url TEXT,
+      local_path TEXT,
+      cloud_provider TEXT, -- 'blackmagic_cloud', 'frame_io', 'splice', 'dropbox', 'google_drive', 'onedrive', 'other'
+      bpm INTEGER,
+      key_signature TEXT,
+      sample_rate TEXT,
+      bit_depth TEXT,
+      time_signature TEXT,
+      video_resolution TEXT,
+      frame_rate TEXT,
+      color_space TEXT,
+      plugins_used TEXT,
+      stems_manifest TEXT,
+      checksum_sha256 TEXT,
+      backup_status TEXT DEFAULT 'verified',
+      rights_asset_id TEXT,
+      lead_creative_id TEXT,
+      notes TEXT,
+      created_by TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+    );
   `);
 
   // Safe incremental migrations for existing databases
@@ -964,6 +997,43 @@ export function initializeDatabase() {
         tags TEXT,
         color TEXT,
         is_pinned INTEGER DEFAULT 0,
+        created_by TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+      );
+    `);
+  } catch {}
+
+  // 17. Studio DAW Sessions Safe Migration
+  try {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS studio_daw_sessions (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        software TEXT NOT NULL,
+        project_file_name TEXT,
+        session_version TEXT DEFAULT 'v1.0',
+        storage_type TEXT NOT NULL,
+        storage_url TEXT,
+        local_path TEXT,
+        cloud_provider TEXT,
+        bpm INTEGER,
+        key_signature TEXT,
+        sample_rate TEXT,
+        bit_depth TEXT,
+        time_signature TEXT,
+        video_resolution TEXT,
+        frame_rate TEXT,
+        color_space TEXT,
+        plugins_used TEXT,
+        stems_manifest TEXT,
+        checksum_sha256 TEXT,
+        backup_status TEXT DEFAULT 'verified',
+        rights_asset_id TEXT,
+        lead_creative_id TEXT,
+        notes TEXT,
         created_by TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,

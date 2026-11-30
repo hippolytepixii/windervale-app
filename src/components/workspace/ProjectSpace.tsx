@@ -698,7 +698,7 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
   const prevModule = currentModuleIndex > 0 ? MODULES[currentModuleIndex - 1] : null;
   const nextModule = currentModuleIndex >= 0 && currentModuleIndex < MODULES.length - 1
     ? MODULES[currentModuleIndex + 1]
-    : (currentModuleKey === '12_MEMORY' ? CUSTOM_WORKSPACE_MODULE : null);
+    : (currentModuleKey === '12_MEMORY' ? CUSTOM_WORKSPACE_MODULE : (currentModuleKey === 'CUSTOM_WORKSPACE' ? MODULES[0] : null));
 
   // Small, pretty wine-red arrow strictly at the end of the tool (never floats or gets in between content)
   const renderEndOfToolNavigation = () => {

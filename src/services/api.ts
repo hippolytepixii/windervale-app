@@ -1364,4 +1364,38 @@ export const api = {
     });
     return handleResponse(res);
   },
+
+  // Studio DAW & Creative Suite Projects
+  async getStudioDawSessions(projectId: string): Promise<{ sessions: any[] }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/workspace/studio/daw-sessions`, {
+      headers: getHeaders(true),
+    });
+    return handleResponse(res);
+  },
+
+  async createStudioDawSession(projectId: string, data: any): Promise<{ session: any }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/workspace/studio/daw-sessions`, {
+      method: 'POST',
+      headers: getHeaders(true),
+      body: JSON.stringify(data),
+    });
+    return handleResponse(res);
+  },
+
+  async updateStudioDawSession(projectId: string, id: string, data: any): Promise<{ session: any }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/workspace/studio/daw-sessions/${id}`, {
+      method: 'PUT',
+      headers: getHeaders(true),
+      body: JSON.stringify(data),
+    });
+    return handleResponse(res);
+  },
+
+  async deleteStudioDawSession(projectId: string, id: string): Promise<{ success: boolean; message: string }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/workspace/studio/daw-sessions/${id}`, {
+      method: 'DELETE',
+      headers: getHeaders(true),
+    });
+    return handleResponse(res);
+  },
 };
