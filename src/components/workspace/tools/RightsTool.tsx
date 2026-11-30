@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { RightRecord, ProjectMember, RightsHistoryItem } from '../../../types';
+import { RightRecord, ProjectMember, RightsHistoryItem, IpSlipSheet } from '../../../types';
 import { api } from '../../../services/api';
+import { SlipSheetModal } from './SlipSheetModal';
 import {
   Shield,
+  ShieldCheck,
   Plus,
   Trash2,
   Maximize2,
@@ -21,7 +23,15 @@ import {
   History,
   AlertTriangle,
   AlertCircle,
-  Download
+  Download,
+  Copy,
+  Check,
+  Search,
+  Printer,
+  Sparkles,
+  ExternalLink,
+  Sliders,
+  FileText
 } from 'lucide-react';
 
 interface ToolProps {
@@ -101,9 +111,182 @@ export const RightsTool: React.FC<ToolProps> = ({
   const [externalLicenseUrl, setExternalLicenseUrl] = useState('');
   const [licenseExpiryDate, setLicenseExpiryDate] = useState('');
 
+  // Sub-tabs
+  const [activeTab, setActiveTab] = useState<'ledger' | 'slip_sheets'>('ledger');
+
+  // Slip Sheets state
+  const [slipSheets, setSlipSheets] = useState<IpSlipSheet[]>([]);
+  const [loadingSlipSheets, setLoadingSlipSheets] = useState(false);
+  const [viewingSlipSheet, setViewingSlipSheet] = useState<IpSlipSheet | null>(null);
+  const [createSlipModal, setCreateSlipModal] = useState(false);
+
+  // New Slip Sheet form state
+  const [slipTitle, setSlipTitle] = useState('');
+  const [slipAssetType, setSlipAssetType] = useState(ASSET_TYPES[0]);
+  const [slipCreatorName, setSlipCreatorName] = useState('');
+  const [slipCreatorRole, setSlipCreatorRole] = useState('');
+  const [slipOwnership, setSlipOwnership] = useState('100');
+  const [slipTerritory, setSlipTerritory] = useState('Worldwide');
+  const [slipExclusivity, setSlipExclusivity] = useState<'exclusive' | 'non-exclusive'>('exclusive');
+  const [slipFileName, setSlipFileName] = useState('');
+  const [slipFileSize, setSlipFileSize] = useState('');
+  const [slipNotes, setSlipNotes] = useState('');
+  const [slipPermittedUses, setSlipPermittedUses] = useState<string[]>([
+    'reproduce',
+    'distribute',
+    'exhibit',
+    'monetize'
+  ]);
+
+  // Provenance Verifier state
+  const [verifyingQuery, setVerifyingQuery] = useState('');
+  const [verifying, setVerifying] = useState(false);
+  const [verificationResult, setVerificationResult] = useState<any>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
   useEffect(() => {
     loadRights();
+    loadSlipSheets();
   }, [projectId]);
+
+  const loadSlipSheets = async () => {
+    setLoadingSlipSheets(true);
+    try {
+      const data = await api.getSlipSheets(projectId);
+      setSlipSheets(data.slip_sheets || []);
+    } catch (err) {
+      console.error('Failed to load slip sheets:', err);
+    } finally {
+      setLoadingSlipSheets(false);
+    }
+  };
+
+  const handleStampRight = async (rightId: string) => {
+    try {
+      const res = await api.stampRightsSlipSheet(projectId, rightId);
+      if (res.slip_sheet) {
+        setViewingSlipSheet(res.slip_sheet);
+        loadSlipSheets();
+      }
+    } catch (err: any) {
+      alert(err.message || 'Failed to issue time-stamped slip sheet');
+    }
+  };
+
+  const handleStampAllRights = async () => {
+    if (rights.length === 0) return;
+    try {
+      for (const r of rights) {
+        await api.stampRightsSlipSheet(projectId, r.id);
+      }
+      loadSlipSheets();
+      alert('All rights records have been cryptographically time-stamped and issued official slip sheets.');
+    } catch (err: any) {
+      alert(err.message || 'Failed to stamp all rights');
+    }
+  };
+
+  const handleCreateSlipSheet = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!slipTitle || !slipCreatorName) return;
+
+    try {
+      const res = await api.createSlipSheet(projectId, {
+        title: slipTitle,
+        asset_type: slipAssetType,
+        creator_name: slipCreatorName,
+        creator_role: slipCreatorRole,
+        ownership_percentage: parseFloat(slipOwnership) || 100,
+        territory: slipTerritory,
+        exclusivity: slipExclusivity,
+        permitted_uses: slipPermittedUses,
+        file_name: slipFileName || undefined,
+        file_size: slipFileSize || undefined,
+        notes: slipNotes,
+        source_module: 'rights'
+      });
+
+      setCreateSlipModal(false);
+      setSlipTitle('');
+      setSlipCreatorName('');
+      setSlipFileName('');
+      setSlipFileSize('');
+      setSlipNotes('');
+      loadSlipSheets();
+      if (res.slip_sheet) {
+        setViewingSlipSheet(res.slip_sheet);
+      }
+    } catch (err: any) {
+      alert(err.message || 'Failed to register time-stamped slip sheet');
+    }
+  };
+
+  const handleVerifyQuery = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!verifyingQuery.trim()) return;
+
+    setVerifying(true);
+    setVerificationResult(null);
+    try {
+      const res = await api.verifySlipSheet(verifyingQuery.trim());
+      setVerificationResult(res);
+    } catch (err: any) {
+      setVerificationResult({ verified: false, message: 'Cryptographic record not found in register.' });
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  const handleDeleteSlipSheet = async (id: string) => {
+    if (!confirm('Unlink this slip sheet from project register?')) return;
+    try {
+      await api.deleteSlipSheet(projectId, id);
+      loadSlipSheets();
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleCopyText = (text: string, id: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  const handleExportAllSlipSheets = () => {
+    if (slipSheets.length === 0) return;
+    let md = `# WINDERVALE PROJECT MASTER IP SLIP SHEETS DOSSIER\n`;
+    md += `Project ID: ${projectId}\n`;
+    md += `Generated: ${new Date().toISOString()}\n`;
+    md += `Total Sealed Slip Sheets: ${slipSheets.length}\n`;
+    md += `Cryptographic Engine: SHA-256 (FIPS 180-4 Standard)\n\n`;
+    md += `======================================================================\n\n`;
+
+    slipSheets.forEach((s, idx) => {
+      md += `[SLIP SHEET 0${idx + 1}] ${s.serial_number}\n`;
+      md += `Title: ${s.title} (${s.asset_type})\n`;
+      md += `Creator: ${s.creator_name} (${s.creator_role || 'Creator'}) - ${s.ownership_percentage}% Equity\n`;
+      md += `Timestamp (UTC): ${s.timestamp_iso}\n`;
+      md += `Epoch Milliseconds: ${s.timestamp_epoch}\n`;
+      md += `SHA-256 Fingerprint: ${s.fingerprint_sha256}\n`;
+      md += `Territory: ${s.territory || 'Worldwide'} | Exclusivity: ${s.exclusivity || 'exclusive'}\n`;
+      if (s.file_name) md += `Associated File: ${s.file_name} (${s.file_size || 'N/A'})\n`;
+      md += `Permitted Uses: ${(s.permitted_uses || []).join(', ')}\n`;
+      md += `Covenant: ${s.legal_covenant}\n`;
+      if (s.notes) md += `Notes: ${s.notes}\n`;
+      md += `\n----------------------------------------------------------------------\n\n`;
+    });
+
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `ip_slip_sheets_dossier_${projectId}.md`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
 
   const loadRights = async () => {
     setLoading(true);
@@ -383,7 +566,70 @@ export const RightsTool: React.FC<ToolProps> = ({
         </div>
       </div>
 
-      {/* Structured Ledger Summary & Architecture Notice */}
+      {/* 2. SUB-VIEW TABS */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b-[2px] border-black pb-3">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          <button
+            onClick={() => setActiveTab('ledger')}
+            className={`font-mono text-xs px-3.5 py-1.5 border-[2px] border-black transition-all uppercase whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
+              activeTab === 'ledger'
+                ? 'bg-black text-white font-bold shadow-[2px_2px_0px_#000]'
+                : 'bg-[#fbf6f0] text-black hover:bg-white'
+            }`}
+          >
+            <PieChart className="w-3.5 h-3.5 text-[#D4AF37]" />
+            <span>RIGHTS &amp; OWNERSHIP LEDGER ({rights.length})</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('slip_sheets')}
+            className={`font-mono text-xs px-3.5 py-1.5 border-[2px] border-black transition-all uppercase whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
+              activeTab === 'slip_sheets'
+                ? 'bg-black text-white font-bold shadow-[2px_2px_0px_#722F37]'
+                : 'bg-[#fbf6f0] text-black hover:bg-white'
+            }`}
+          >
+            <ShieldCheck className="w-3.5 h-3.5 text-[#722F37]" />
+            <span>AUTOMATED SLIP SHEETS &amp; TIME-STAMPED IP ({slipSheets.length})</span>
+          </button>
+        </div>
+
+        {activeTab === 'slip_sheets' ? (
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleStampAllRights}
+              disabled={rights.length === 0}
+              className="py-1.5 px-3 bg-[#fbf6f0] hover:bg-black hover:text-white border border-black font-mono text-[10px] uppercase font-bold text-black flex items-center gap-1 cursor-pointer transition-colors shadow-[1px_1px_0px_#000] disabled:opacity-40"
+              title="Automatically time-stamp all rights records in the ledger"
+            >
+              <Sparkles className="w-3 h-3 text-[#722F37]" />
+              <span>TIME-STAMP ALL RIGHTS</span>
+            </button>
+
+            <button
+              onClick={handleExportAllSlipSheets}
+              disabled={slipSheets.length === 0}
+              className="py-1.5 px-3 bg-white hover:bg-black hover:text-white border border-black font-mono text-[10px] uppercase font-bold text-black flex items-center gap-1 cursor-pointer transition-colors shadow-[1px_1px_0px_#000] disabled:opacity-40"
+              title="Export all sealed slip sheets as markdown dossier"
+            >
+              <Download className="w-3 h-3" />
+              <span>EXPORT ALL (.MD)</span>
+            </button>
+
+            <button
+              onClick={() => setCreateSlipModal(true)}
+              className="px-3.5 py-1.5 bg-[#722F37] hover:bg-[#58111A] text-white border border-black font-mono text-[10px] uppercase font-bold flex items-center gap-1 cursor-pointer transition-colors shadow-[1px_1px_0px_#000]"
+            >
+              <Plus className="w-3 h-3" />
+              <span>+ ISSUE SLIP SHEET</span>
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      {/* TAB 1: RIGHTS & OWNERSHIP LEDGER */}
+      {activeTab === 'ledger' && (
+        <div className="space-y-6">
       <div className="border-[2px] border-black bg-[#fbf6f0] p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-[2px_2px_0px_0px_#000]">
         <div>
           <span className="font-mono text-[10px] text-black/60 uppercase font-bold tracking-wider">
@@ -565,6 +811,15 @@ export const RightsTool: React.FC<ToolProps> = ({
                       </span>
                     </div>
 
+                    <button
+                      onClick={() => handleStampRight(r.id)}
+                      className="py-1 px-2.5 bg-[#FFFDF9] hover:bg-[#722F37] hover:text-white border border-black font-mono text-[9px] uppercase font-bold text-black flex items-center gap-1 cursor-pointer transition-colors shadow-[1px_1px_0px_#000]"
+                      title="Generate or view cryptographic time-stamped IP slip sheet"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#722F37] group-hover:text-white" />
+                      <span>SLIP SHEET</span>
+                    </button>
+
                     {userRole === 'owner' && (
                       <div className="flex items-center gap-1.5">
                         <button
@@ -697,6 +952,264 @@ export const RightsTool: React.FC<ToolProps> = ({
               </div>
             );
           })}
+        </div>
+      )}
+      </div>
+      )}
+
+      {/* TAB 2: AUTOMATED SLIP SHEETS & TIME-STAMPED IP PROTECTION */}
+      {activeTab === 'slip_sheets' && (
+        <div className="space-y-6">
+          {/* Architecture Banner */}
+          <div className="border-[2px] border-black bg-[#fbf6f0] p-5 shadow-[3px_3px_0px_#000] flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[10px] text-white bg-[#722F37] px-2 py-0.5 uppercase font-bold">
+                  CRYPTOGRAPHIC PROOF OF EXISTENCE
+                </span>
+                <span className="font-mono text-[10px] text-black/60 font-bold uppercase">
+                  BERNE CONVENTION &bull; WIPO COPYRIGHT TREATY
+                </span>
+              </div>
+              <h3 className="font-display font-black text-xl text-black">
+                Automated Slip Sheets &amp; Time-Stamped IP Protection
+              </h3>
+              <p className="font-serif italic text-xs text-black/75 max-w-2xl">
+                Every creative draft, screenplay, stem package, master recording, and ownership split can be cryptographically sealed with an immutable SHA-256 fingerprint, ISO UTC timestamp, and official provenance slip sheet.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-3 shrink-0">
+              <div className="text-right border-r border-black/20 pr-3">
+                <span className="font-mono text-[9px] uppercase text-black/50 block font-bold">
+                  SEALED SLIP SHEETS
+                </span>
+                <span className="font-mono text-2xl font-black text-[#722F37]">
+                  {slipSheets.length}
+                </span>
+              </div>
+              <div>
+                <span className="font-mono text-[9px] uppercase text-black/50 block font-bold">
+                  DIGITAL DIGEST
+                </span>
+                <span className="font-mono text-xs font-bold text-black flex items-center gap-1">
+                  <Lock className="w-3 h-3 text-green-700" />
+                  <span>SHA-256</span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Interactive Provenance Verifier Bar */}
+          <div className="border-[2px] border-black bg-white p-4 shadow-[2px_2px_0px_#000] space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-[10px] uppercase font-bold text-black flex items-center gap-1.5">
+                <Search className="w-3.5 h-3.5 text-[#722F37]" />
+                <span>CRYPTOGRAPHIC REGISTRY VERIFIER (VERIFY ANY SLIP SHEET OR SHA-256 FINGERPRINT)</span>
+              </span>
+              <span className="font-mono text-[9px] text-black/50">
+                Publicly verifiable audit record
+              </span>
+            </div>
+
+            <form onSubmit={handleVerifyQuery} className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                value={verifyingQuery}
+                onChange={(e) => setVerifyingQuery(e.target.value)}
+                placeholder="Enter Slip Sheet Serial (e.g. WV-SLIP-2026-9A4B-8812) or 64-char SHA-256 digest..."
+                className="flex-1 p-2.5 bg-[#fbf6f0] border-[1.5px] border-black font-mono text-xs text-black focus:outline-none focus:bg-white"
+              />
+              <button
+                type="submit"
+                disabled={verifying || !verifyingQuery.trim()}
+                className="px-4 py-2 bg-black text-white hover:bg-zinc-800 font-mono text-xs uppercase font-bold border border-black cursor-pointer transition-colors disabled:opacity-40"
+              >
+                {verifying ? 'VERIFYING...' : 'VERIFY PROVENANCE'}
+              </button>
+            </form>
+
+            {/* Verification Result Output */}
+            {verificationResult && (
+              <div
+                className={`p-3 border-[1.5px] font-mono text-xs space-y-1.5 animate-editorial-fade ${
+                  verificationResult.verified
+                    ? 'bg-green-50/80 border-green-800 text-green-900'
+                    : 'bg-red-50/80 border-red-800 text-red-900'
+                }`}
+              >
+                {verificationResult.verified ? (
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold flex items-center gap-1.5">
+                        <ShieldCheck className="w-4 h-4 text-green-700" />
+                        <span>VERIFIED AUTHENTIC IP RECORD &bull; {verificationResult.record.serial_number}</span>
+                      </span>
+                      <button
+                        onClick={() => setViewingSlipSheet(verificationResult.record)}
+                        className="px-2 py-0.5 bg-green-800 text-white font-mono text-[9px] uppercase font-bold hover:bg-green-900 cursor-pointer"
+                      >
+                        VIEW FULL SLIP SHEET ⤢
+                      </button>
+                    </div>
+                    <p className="text-[11px]">
+                      Work: <strong>{verificationResult.record.title}</strong> ({verificationResult.record.asset_type}) &bull; Creator: <strong>{verificationResult.record.creator_name}</strong> &bull; Registered: {new Date(verificationResult.record.timestamp_iso).toUTCString()}
+                    </p>
+                    <p className="text-[10px] opacity-75 break-all">
+                      SHA-256: {verificationResult.record.fingerprint_sha256}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 text-red-700 shrink-0" />
+                    <span>{verificationResult.message || 'No registered record found matching this query.'}</span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Slip Sheets List */}
+          {loadingSlipSheets ? (
+            <div className="p-12 text-center font-mono text-xs text-black/60 animate-pulse">
+              SYNCING WITH CRYPTOGRAPHIC IP REGISTRY...
+            </div>
+          ) : slipSheets.length === 0 ? (
+            <div className="p-12 text-center border-[2px] border-dashed border-black/30 bg-[#fbf6f0] space-y-3">
+              <Shield className="w-8 h-8 text-black/40 mx-auto" />
+              <p className="font-fun font-bold text-base text-black">
+                No time-stamped IP slip sheets registered yet.
+              </p>
+              <p className="font-fun text-xs text-black/70 max-w-md mx-auto">
+                Generate your first official Slip Sheet for any rights record, screenplay, master audio file, or DAW project to create an immutable proof of prior art.
+              </p>
+              <div className="pt-2 flex items-center justify-center gap-3">
+                <button
+                  onClick={handleStampAllRights}
+                  disabled={rights.length === 0}
+                  className="btn-editorial text-xs px-4 py-2 flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-[#722F37]" />
+                  <span>TIME-STAMP ALL RIGHTS RECORDS</span>
+                </button>
+                <button
+                  onClick={() => setCreateSlipModal(true)}
+                  className="px-4 py-2 bg-[#722F37] hover:bg-[#58111A] text-white border border-black font-mono text-xs uppercase font-bold flex items-center gap-1.5 cursor-pointer shadow-[2px_2px_0px_#000]"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>+ ISSUE NEW SLIP SHEET</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {slipSheets.map((s) => (
+                <div
+                  key={s.id}
+                  className="bg-white border-[2px] border-black p-5 shadow-[3px_3px_0px_#000] space-y-4 hover:border-[#722F37] transition-all group flex flex-col justify-between"
+                >
+                  <div className="space-y-3">
+                    {/* Top Row: Serial + Status Stamp */}
+                    <div className="flex items-center justify-between gap-2 border-b border-black/15 pb-2.5">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs font-bold text-black">
+                          {s.serial_number}
+                        </span>
+                        <button
+                          onClick={() => handleCopyText(s.serial_number, s.id + '-serial')}
+                          className="p-1 hover:bg-black hover:text-white transition-colors cursor-pointer"
+                          title="Copy Serial Number"
+                        >
+                          {copiedId === s.id + '-serial' ? <Check className="w-3 h-3 text-green-700" /> : <Copy className="w-3 h-3 text-black/50" />}
+                        </button>
+                      </div>
+
+                      <span className="px-2 py-0.5 bg-black text-white font-mono text-[9px] uppercase font-bold flex items-center gap-1">
+                        <ShieldCheck className="w-3 h-3 text-[#D4AF37]" />
+                        <span>SEALED</span>
+                      </span>
+                    </div>
+
+                    {/* Title + Metadata */}
+                    <div>
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="px-1.5 py-0.5 bg-[#fbf6f0] border border-black/20 text-black font-mono text-[9px] uppercase font-bold">
+                          {s.asset_type}
+                        </span>
+                        <span className="px-1.5 py-0.5 bg-black/5 text-black font-mono text-[9px] uppercase">
+                          FROM {s.source_module.toUpperCase()}
+                        </span>
+                      </div>
+
+                      <h4 className="font-fun font-bold text-base text-black group-hover:text-[#722F37] transition-colors leading-snug">
+                        {s.title}
+                      </h4>
+
+                      <p className="font-mono text-xs text-black/70 mt-1">
+                        {s.creator_name} ({s.creator_role || 'Creator'}) &bull; <strong className="text-black">{s.ownership_percentage}% Equity</strong>
+                      </p>
+                    </div>
+
+                    {/* Timestamp & SHA-256 */}
+                    <div className="bg-[#fbf6f0] p-2.5 border border-black/15 space-y-1.5 font-mono text-[10px]">
+                      <div className="flex items-center justify-between text-black/60">
+                        <span>DEPOSITED (UTC):</span>
+                        <span className="text-black font-bold">{new Date(s.timestamp_iso).toUTCString()}</span>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-1 border-t border-black/10">
+                        <span className="truncate text-black/80 font-mono text-[9px]">
+                          SHA-256: {s.fingerprint_sha256.slice(0, 24)}...
+                        </span>
+                        <button
+                          onClick={() => handleCopyText(s.fingerprint_sha256, s.id + '-hash')}
+                          className="p-1 hover:bg-black hover:text-white shrink-0 transition-colors cursor-pointer"
+                          title="Copy Full SHA-256 Hash"
+                        >
+                          {copiedId === s.id + '-hash' ? <Check className="w-3 h-3 text-green-700" /> : <Copy className="w-3 h-3 text-black/50" />}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Actions Row */}
+                  <div className="pt-3 border-t border-black/15 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => setViewingSlipSheet(s)}
+                        className="px-3 py-1.5 bg-black hover:bg-zinc-800 text-white font-mono text-[10px] uppercase font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+                        title="View Full Slip Sheet Certificate"
+                      >
+                        <FileCheck className="w-3 h-3" />
+                        <span>VIEW SLIP SHEET</span>
+                      </button>
+
+                      <button
+                        onClick={() => {
+                          setViewingSlipSheet(s);
+                          setTimeout(() => window.print(), 300);
+                        }}
+                        className="p-1.5 bg-white hover:bg-black hover:text-white border border-black text-black cursor-pointer transition-colors"
+                        title="Print Certificate"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {userRole === 'owner' && (
+                      <button
+                        onClick={() => handleDeleteSlipSheet(s.id)}
+                        className="p-1.5 text-black/40 hover:text-[#C84B31] border border-black/15 hover:border-black cursor-pointer transition-colors"
+                        title="Unlink Slip Sheet"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -1203,6 +1716,235 @@ export const RightsTool: React.FC<ToolProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* ISSUE NEW SLIP SHEET / STAMP IP MODAL */}
+      {createSlipModal && (
+        <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+          <div className="w-full max-w-2xl bg-[#fbf6f0] border-[2.5px] border-black p-6 space-y-4 max-h-[90vh] overflow-y-auto shadow-[6px_6px_0px_#000]">
+            <div className="flex items-center justify-between border-b-[2px] border-black pb-3">
+              <div>
+                <span className="font-mono text-[10px] uppercase font-bold text-[#722F37] tracking-wider">
+                  CRYPTOGRAPHIC PROVENANCE &bull; PRIOR-ART REGISTRATION
+                </span>
+                <h3 className="font-display font-black text-xl text-black">
+                  Issue Time-Stamped IP Slip Sheet
+                </h3>
+              </div>
+              <button
+                onClick={() => setCreateSlipModal(false)}
+                className="p-1 hover:bg-black hover:text-white border border-black cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateSlipSheet} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                    Work Title *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={slipTitle}
+                    onChange={(e) => setSlipTitle(e.target.value)}
+                    placeholder="e.g. Shooting Screenplay Draft 4, Theme Score"
+                    className="w-full p-2.5 bg-white border-[2px] border-black font-fun text-sm text-black focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                    Creative Asset Classification *
+                  </label>
+                  <select
+                    value={slipAssetType}
+                    onChange={(e) => setSlipAssetType(e.target.value)}
+                    className="w-full p-2.5 bg-white border-[2px] border-black font-fun text-sm text-black focus:outline-none"
+                  >
+                    {ASSET_TYPES.map((at) => (
+                      <option key={at} value={at}>
+                        {at}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                    Creator / Originator *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={slipCreatorName}
+                    onChange={(e) => setSlipCreatorName(e.target.value)}
+                    placeholder="Full legal / artistic name"
+                    className="w-full p-2.5 bg-white border-[2px] border-black font-fun text-sm text-black focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                    Creator Project Role
+                  </label>
+                  <input
+                    type="text"
+                    value={slipCreatorRole}
+                    onChange={(e) => setSlipCreatorRole(e.target.value)}
+                    placeholder="e.g. Director, Composer, DP"
+                    className="w-full p-2.5 bg-white border-[2px] border-black font-fun text-sm text-black focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                    Equity Ownership %
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.1"
+                    value={slipOwnership}
+                    onChange={(e) => setSlipOwnership(e.target.value)}
+                    className="w-full p-2.5 bg-white border-[2px] border-black font-mono text-sm text-black focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                    Protected Territory
+                  </label>
+                  <input
+                    type="text"
+                    value={slipTerritory}
+                    onChange={(e) => setSlipTerritory(e.target.value)}
+                    placeholder="Worldwide, Europe, etc."
+                    className="w-full p-2.5 bg-white border-[2px] border-black font-fun text-sm text-black focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                    Exclusivity
+                  </label>
+                  <select
+                    value={slipExclusivity}
+                    onChange={(e) => setSlipExclusivity(e.target.value as any)}
+                    className="w-full p-2.5 bg-white border-[2px] border-black font-fun text-sm text-black focus:outline-none"
+                  >
+                    <option value="exclusive">Exclusive Registered Interest</option>
+                    <option value="non-exclusive">Non-Exclusive License</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                    Associated File Name (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={slipFileName}
+                    onChange={(e) => setSlipFileName(e.target.value)}
+                    placeholder="e.g. Master_Draft_Final.pdf"
+                    className="w-full p-2.5 bg-white border-[2px] border-black font-mono text-xs text-black focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                    File Size / Footprint (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={slipFileSize}
+                    onChange={(e) => setSlipFileSize(e.target.value)}
+                    placeholder="e.g. 24.5 MB"
+                    className="w-full p-2.5 bg-white border-[2px] border-black font-mono text-xs text-black focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                  Permitted Usages
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {PERMISSION_OPTIONS.map((p) => {
+                    const checked = slipPermittedUses.includes(p.id);
+                    return (
+                      <button
+                        type="button"
+                        key={p.id}
+                        onClick={() => {
+                          if (checked) {
+                            setSlipPermittedUses(slipPermittedUses.filter((x) => x !== p.id));
+                          } else {
+                            setSlipPermittedUses([...slipPermittedUses, p.id]);
+                          }
+                        }}
+                        className={`px-2 py-1 font-mono text-[10px] uppercase font-bold border transition-colors cursor-pointer ${
+                          checked
+                            ? 'bg-black text-white border-black'
+                            : 'bg-white text-black border-black/30 hover:border-black'
+                        }`}
+                      >
+                        {p.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-mono text-xs uppercase font-bold text-black mb-1">
+                  Provenance Notes &amp; Chain-of-Title Context
+                </label>
+                <textarea
+                  rows={2}
+                  value={slipNotes}
+                  onChange={(e) => setSlipNotes(e.target.value)}
+                  placeholder="Record historical notes, lab scan identifiers, or submission terms..."
+                  className="w-full p-2.5 bg-white border-[2px] border-black font-fun text-xs text-black focus:outline-none resize-none"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-black/15">
+                <button
+                  type="button"
+                  onClick={() => setCreateSlipModal(false)}
+                  className="px-4 py-2 border-[2px] border-black font-mono text-xs uppercase font-bold text-black hover:bg-white cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 bg-[#722F37] hover:bg-[#58111A] text-white border-[2px] border-black font-mono text-xs uppercase font-bold cursor-pointer shadow-[2px_2px_0px_#000]"
+                >
+                  TIME-STAMP IP &amp; ISSUE SLIP SHEET ↗
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* VIEW SLIP SHEET MODAL */}
+      {viewingSlipSheet && (
+        <SlipSheetModal
+          slipSheet={viewingSlipSheet}
+          projectTitle="WINDERVALE PROJECT"
+          onClose={() => setViewingSlipSheet(null)}
+        />
       )}
 
       {/* Legal consensus footnote */}

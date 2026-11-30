@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { StudioAsset, ProjectMember, RightRecord } from '../../../types';
+import { StudioAsset, ProjectMember, RightRecord, IpSlipSheet } from '../../../types';
 import { api } from '../../../services/api';
+import { SlipSheetModal } from './SlipSheetModal';
 import {
   Layers,
   FileText,
@@ -123,6 +124,29 @@ export const StudioTool: React.FC<ToolProps> = ({
   const [connectDawModal, setConnectDawModal] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [auditionStem, setAuditionStem] = useState<{ name: string; url: string } | null>(null);
+  const [viewingSlipSheet, setViewingSlipSheet] = useState<IpSlipSheet | null>(null);
+
+  const handleStampDawSession = async (session: DawSessionItem) => {
+    try {
+      const res = await api.stampStudioSlipSheet(projectId, 'daw', session.id);
+      if (res.slip_sheet) {
+        setViewingSlipSheet(res.slip_sheet);
+      }
+    } catch (err: any) {
+      alert(err.message || 'Failed to issue time-stamped slip sheet for DAW session');
+    }
+  };
+
+  const handleStampAsset = async (asset: StudioAsset) => {
+    try {
+      const res = await api.stampStudioSlipSheet(projectId, 'asset', asset.id);
+      if (res.slip_sheet) {
+        setViewingSlipSheet(res.slip_sheet);
+      }
+    } catch (err: any) {
+      alert(err.message || 'Failed to issue time-stamped slip sheet for asset');
+    }
+  };
 
   // Form states: Standard Asset
   const [name, setName] = useState('');
@@ -792,6 +816,15 @@ export const StudioTool: React.FC<ToolProps> = ({
                       </span>
 
                       <div className="flex items-center gap-1.5">
+                        <button
+                          onClick={() => handleStampDawSession(session)}
+                          className="px-2 py-0.5 bg-[#fbf6f0] hover:bg-[#722F37] hover:text-white border border-black font-mono text-[9px] uppercase font-bold text-black flex items-center gap-1 cursor-pointer transition-colors shadow-[1px_1px_0px_#000]"
+                          title="Time-stamp DAW project & generate IP Slip Sheet"
+                        >
+                          <ShieldCheck className="w-3 h-3 text-[#722F37] group-hover:text-white" />
+                          <span>SLIP SHEET</span>
+                        </button>
+
                         {session.storage_url && (
                           <a
                             href={session.storage_url}
@@ -915,6 +948,14 @@ export const StudioTool: React.FC<ToolProps> = ({
                         >
                           <Eye className="w-3 h-3" />
                           <span>PREVIEW</span>
+                        </button>
+                        <button
+                          onClick={() => handleStampAsset(asset)}
+                          className="hover:underline flex items-center gap-1 text-[10px] uppercase font-bold text-black border border-black px-2 py-0.5 bg-[#fbf6f0] hover:bg-[#722F37] hover:text-white transition-colors cursor-pointer"
+                          title="Time-stamp creative asset & generate IP Slip Sheet"
+                        >
+                          <ShieldCheck className="w-3 h-3 text-[#722F37]" />
+                          <span>SLIP SHEET</span>
                         </button>
                         <a
                           href={asset.file_url}
@@ -1696,6 +1737,15 @@ export const StudioTool: React.FC<ToolProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* VIEW SLIP SHEET MODAL */}
+      {viewingSlipSheet && (
+        <SlipSheetModal
+          slipSheet={viewingSlipSheet}
+          projectTitle="WINDERVALE STUDIO"
+          onClose={() => setViewingSlipSheet(null)}
+        />
       )}
     </div>
   );

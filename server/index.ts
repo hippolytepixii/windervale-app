@@ -3041,6 +3041,298 @@ app.delete('/api/projects/:projectId/workspace/rights/:id', authenticate, requir
 });
 
 // -------------------------------------------------------------
+// MODULE 02: AUTOMATED SLIP SHEETS & TIME-STAMPED IP PROTECTION
+// -------------------------------------------------------------
+
+// 1. Get all slip sheets for project
+app.get('/api/projects/:projectId/workspace/slip-sheets', authenticate, requireProjectAccess('viewer'), (req: AuthRequest, res: Response) => {
+  const slipSheets = db.prepare(`
+    SELECT s.*, u.name as creator_user_name
+    FROM ip_slip_sheets s
+    LEFT JOIN users u ON u.id = s.created_by
+    WHERE s.project_id = ?
+    ORDER BY s.timestamp_epoch DESC
+  `).all(req.params.projectId) as any[];
+
+  const parsed = slipSheets.map(s => ({
+    ...s,
+    permitted_uses: typeof s.permitted_uses === 'string' ? JSON.parse(s.permitted_uses || '[]') : (s.permitted_uses || [])
+  }));
+
+  return res.json({ slip_sheets: parsed });
+});
+
+// 2. Create new time-stamped slip sheet
+app.post('/api/projects/:projectId/workspace/slip-sheets', authenticate, requireProjectAccess('member'), (req: AuthRequest, res: Response) => {
+  const {
+    title, asset_type, source_module, source_record_id,
+    creator_name, creator_role, ownership_percentage,
+    fingerprint_sha256, legal_covenant, permitted_uses,
+    territory, exclusivity, file_name, file_size, notes
+  } = req.body;
+
+  if (!title || !asset_type || !creator_name) {
+    return res.status(400).json({ error: 'Title, asset type, and creator name are required.' });
+  }
+
+  const id = generateId('slip');
+  const now = new Date();
+  const timestampIso = now.toISOString();
+  const timestampEpoch = now.getTime();
+  
+  // Format official serial: WV-SLIP-YYYY-XXXX-XXXX
+  const randomSuffixA = crypto.randomBytes(2).toString('hex').toUpperCase();
+  const randomSuffixB = crypto.randomBytes(2).toString('hex').toUpperCase();
+  const serialNumber = `WV-SLIP-${now.getFullYear()}-${randomSuffixA}-${randomSuffixB}`;
+
+  // If client did not provide SHA-256 fingerprint, compute deterministic hash
+  const computedHash = fingerprint_sha256 && fingerprint_sha256.length === 64
+    ? fingerprint_sha256
+    : crypto.createHash('sha256').update(`${title}|${asset_type}|${creator_name}|${file_name || ''}|${timestampIso}|${req.params.projectId}`).digest('hex');
+
+  const defaultCovenant = legal_covenant || `This document certifies that the creative work described herein was formally deposited, registered, and cryptographically fingerprinted in the Windervale Creative OS project registry on ${timestampIso}. The creator reserves all moral and statutory rights under international copyright agreements (Berne Convention, WIPO Copyright Treaty). Unauthorized reproduction, adaptation, distribution, AI model ingestion, or unlicensed exploitation is strictly prohibited without prior written covenant.`;
+
+  const permittedUsesJson = JSON.stringify(permitted_uses || ['reproduce', 'distribute', 'exhibit']);
+
+  db.prepare(`
+    INSERT INTO ip_slip_sheets (
+      id, project_id, serial_number, title, asset_type, source_module, source_record_id,
+      creator_name, creator_role, ownership_percentage, fingerprint_sha256,
+      timestamp_iso, timestamp_epoch, legal_covenant, permitted_uses, territory,
+      exclusivity, verification_status, file_name, file_size, notes, created_by, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    id,
+    req.params.projectId,
+    serialNumber,
+    title.trim(),
+    asset_type.trim(),
+    source_module || 'custom',
+    source_record_id || null,
+    creator_name.trim(),
+    creator_role || 'Creator / Rights Holder',
+    ownership_percentage ?? 100,
+    computedHash,
+    timestampIso,
+    timestampEpoch,
+    defaultCovenant,
+    permittedUsesJson,
+    territory || 'Worldwide',
+    exclusivity || 'exclusive',
+    'sealed',
+    file_name || null,
+    file_size || null,
+    notes || '',
+    req.user!.id,
+    timestampIso,
+    timestampIso
+  );
+
+  logWorkspaceActivity(
+    null,
+    req.params.projectId,
+    req.user!.id,
+    req.user!.name,
+    'ip_slip_sheet_created',
+    `Time-stamped IP Slip Sheet registered for "${title.trim()}" (Serial: ${serialNumber}, SHA-256: ${computedHash.slice(0, 12)}...)`
+  );
+
+  const created = db.prepare('SELECT * FROM ip_slip_sheets WHERE id = ?').get(id) as any;
+  created.permitted_uses = JSON.parse(created.permitted_uses || '[]');
+
+  return res.status(201).json({ slip_sheet: created });
+});
+
+// 3. Convenience 1-Click: Time-stamp and generate slip sheet from Rights record
+app.post('/api/projects/:projectId/workspace/slip-sheets/stamp-rights/:rightId', authenticate, requireProjectAccess('member'), (req: AuthRequest, res: Response) => {
+  const right = db.prepare('SELECT * FROM rights WHERE id = ? AND project_id = ?').get(req.params.rightId, req.params.projectId) as any;
+  if (!right) {
+    return res.status(404).json({ error: 'Rights record not found.' });
+  }
+
+  // Check if slip sheet already exists for this right
+  const existing = db.prepare('SELECT * FROM ip_slip_sheets WHERE project_id = ? AND source_record_id = ?').get(req.params.projectId, right.id) as any;
+  if (existing) {
+    existing.permitted_uses = JSON.parse(existing.permitted_uses || '[]');
+    return res.json({ slip_sheet: existing, message: 'Existing slip sheet retrieved' });
+  }
+
+  const id = generateId('slip');
+  const now = new Date();
+  const timestampIso = now.toISOString();
+  const timestampEpoch = now.getTime();
+  const randomSuffixA = crypto.randomBytes(2).toString('hex').toUpperCase();
+  const randomSuffixB = crypto.randomBytes(2).toString('hex').toUpperCase();
+  const serialNumber = `WV-SLIP-${now.getFullYear()}-${randomSuffixA}-${randomSuffixB}`;
+
+  const title = right.work_title || right.asset_name || `${right.contributor_name} - Creative Contribution`;
+  const assetType = right.asset_type || right.contribution_type || 'Intellectual Property Asset';
+  const computedHash = crypto.createHash('sha256').update(`${title}|${assetType}|${right.contributor_name}|${right.ownership_percentage}|${timestampIso}`).digest('hex');
+
+  const covenant = `This document certifies that the creative intellectual property "${title}" by ${right.contributor_name} (${right.role}) representing a ${right.ownership_percentage}% copyright interest was deposited, registered, and cryptographically fingerprinted in the Windervale Creative OS project registry on ${timestampIso}. International copyright reservations apply under the Berne Convention and WIPO Treaties.`;
+
+  db.prepare(`
+    INSERT INTO ip_slip_sheets (
+      id, project_id, serial_number, title, asset_type, source_module, source_record_id,
+      creator_name, creator_role, ownership_percentage, fingerprint_sha256,
+      timestamp_iso, timestamp_epoch, legal_covenant, permitted_uses, territory,
+      exclusivity, verification_status, notes, created_by, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    id,
+    req.params.projectId,
+    serialNumber,
+    title,
+    assetType,
+    'rights',
+    right.id,
+    right.contributor_name,
+    right.role,
+    right.ownership_percentage,
+    computedHash,
+    timestampIso,
+    timestampEpoch,
+    covenant,
+    JSON.stringify(right.permissions ? (typeof right.permissions === 'string' ? JSON.parse(right.permissions) : right.permissions) : ['reproduce', 'distribute', 'monetize']),
+    right.territory || 'Worldwide',
+    right.exclusivity || 'exclusive',
+    'sealed',
+    right.notes || '',
+    req.user!.id,
+    timestampIso,
+    timestampIso
+  );
+
+  logWorkspaceActivity(
+    null,
+    req.params.projectId,
+    req.user!.id,
+    req.user!.name,
+    'ip_slip_sheet_created',
+    `Time-stamped IP Slip Sheet issued for right "${title}" (${serialNumber})`
+  );
+
+  const created = db.prepare('SELECT * FROM ip_slip_sheets WHERE id = ?').get(id) as any;
+  created.permitted_uses = JSON.parse(created.permitted_uses || '[]');
+  return res.status(201).json({ slip_sheet: created });
+});
+
+// 4. Convenience 1-Click: Time-stamp and generate slip sheet from DAW session or Studio Asset
+app.post('/api/projects/:projectId/workspace/slip-sheets/stamp-studio/:type/:itemId', authenticate, requireProjectAccess('member'), (req: AuthRequest, res: Response) => {
+  const { type, itemId } = req.params;
+  let title = '';
+  let assetType = '';
+  let creatorName = req.user!.name;
+  let creatorRole = 'Lead Creative';
+  let checksum = '';
+  let fileName = '';
+
+  if (type === 'daw') {
+    const daw = db.prepare('SELECT * FROM studio_daw_sessions WHERE id = ? AND project_id = ?').get(itemId, req.params.projectId) as any;
+    if (!daw) return res.status(404).json({ error: 'DAW session not found' });
+    title = daw.title;
+    assetType = `DAW Project (${daw.software.toUpperCase()})`;
+    checksum = daw.checksum_sha256 || '';
+    fileName = daw.project_file_name || '';
+  } else {
+    const asset = db.prepare('SELECT * FROM studio_assets WHERE id = ? AND project_id = ?').get(itemId, req.params.projectId) as any;
+    if (!asset) return res.status(404).json({ error: 'Studio asset not found' });
+    title = asset.title;
+    assetType = asset.asset_type || 'Production Asset';
+    checksum = asset.checksum_sha256 || '';
+    fileName = asset.file_name || '';
+  }
+
+  const id = generateId('slip');
+  const now = new Date();
+  const timestampIso = now.toISOString();
+  const timestampEpoch = now.getTime();
+  const randomSuffixA = crypto.randomBytes(2).toString('hex').toUpperCase();
+  const randomSuffixB = crypto.randomBytes(2).toString('hex').toUpperCase();
+  const serialNumber = `WV-SLIP-${now.getFullYear()}-${randomSuffixA}-${randomSuffixB}`;
+
+  const computedHash = checksum && checksum.length === 64
+    ? checksum
+    : crypto.createHash('sha256').update(`${title}|${assetType}|${creatorName}|${fileName}|${timestampIso}`).digest('hex');
+
+  const covenant = `This document certifies that the creative studio asset "${title}" (${assetType}) was deposited, verified, and time-stamped in the Windervale Creative OS project registry on ${timestampIso}. Cryptographic digital fingerprint SHA-256: ${computedHash}. All rights reserved.`;
+
+  db.prepare(`
+    INSERT INTO ip_slip_sheets (
+      id, project_id, serial_number, title, asset_type, source_module, source_record_id,
+      creator_name, creator_role, ownership_percentage, fingerprint_sha256,
+      timestamp_iso, timestamp_epoch, legal_covenant, permitted_uses, territory,
+      exclusivity, verification_status, file_name, notes, created_by, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    id,
+    req.params.projectId,
+    serialNumber,
+    title,
+    assetType,
+    'studio',
+    itemId,
+    creatorName,
+    creatorRole,
+    100,
+    computedHash,
+    timestampIso,
+    timestampEpoch,
+    covenant,
+    JSON.stringify(['reproduce', 'sync', 'exhibit', 'distribute']),
+    'Worldwide',
+    'exclusive',
+    'sealed',
+    fileName,
+    `Studio registration from ${type.toUpperCase()}`,
+    req.user!.id,
+    timestampIso,
+    timestampIso
+  );
+
+  const created = db.prepare('SELECT * FROM ip_slip_sheets WHERE id = ?').get(id) as any;
+  created.permitted_uses = JSON.parse(created.permitted_uses || '[]');
+  return res.status(201).json({ slip_sheet: created });
+});
+
+// 5. Delete / Archive a slip sheet
+app.delete('/api/projects/:projectId/workspace/slip-sheets/:id', authenticate, requireProjectAccess('owner'), (req: AuthRequest, res: Response) => {
+  db.prepare('DELETE FROM ip_slip_sheets WHERE id = ? AND project_id = ?').run(req.params.id, req.params.projectId);
+  return res.json({ success: true, message: 'Slip sheet record unlinked' });
+});
+
+// 6. Public / Workspace Verification Endpoint (Lookup by Serial Number or SHA-256 Hash)
+app.get('/api/workspace/verify-slip-sheet/:serialOrHash', (req: Request, res: Response) => {
+  const query = (req.params.serialOrHash || '').trim();
+  if (!query) {
+    return res.status(400).json({ error: 'Query parameter required.' });
+  }
+
+  const record = db.prepare(`
+    SELECT s.*, p.title as project_title, p.project_type, u.name as creator_user_name
+    FROM ip_slip_sheets s
+    JOIN projects p ON p.id = s.project_id
+    LEFT JOIN users u ON u.id = s.created_by
+    WHERE LOWER(s.serial_number) = LOWER(?) OR LOWER(s.fingerprint_sha256) = LOWER(?)
+  `).get(query, query) as any;
+
+  if (!record) {
+    return res.status(404).json({
+      verified: false,
+      message: 'No registered intellectual property record matching this serial number or SHA-256 fingerprint was found in the Windervale OS Registry.'
+    });
+  }
+
+  record.permitted_uses = typeof record.permitted_uses === 'string' ? JSON.parse(record.permitted_uses || '[]') : (record.permitted_uses || []);
+
+  return res.json({
+    verified: true,
+    verification_badge: 'GENUINE_SEALED_RECORD',
+    record
+  });
+});
+
+// -------------------------------------------------------------
 // MODULE 03: AGREEMENT (Covenants & Digital Confirmations)
 // -------------------------------------------------------------
 

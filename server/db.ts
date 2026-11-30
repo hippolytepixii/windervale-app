@@ -721,6 +721,35 @@ export function initializeDatabase() {
       updated_at TEXT NOT NULL,
       FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
     );
+
+    -- 18. Automated Slip Sheets & Time-Stamped IP Protection
+    CREATE TABLE IF NOT EXISTS ip_slip_sheets (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL,
+      serial_number TEXT UNIQUE NOT NULL,
+      title TEXT NOT NULL,
+      asset_type TEXT NOT NULL,
+      source_module TEXT NOT NULL, -- 'rights', 'studio', 'project', 'agreement', 'custom'
+      source_record_id TEXT,
+      creator_name TEXT NOT NULL,
+      creator_role TEXT,
+      ownership_percentage REAL DEFAULT 100,
+      fingerprint_sha256 TEXT NOT NULL,
+      timestamp_iso TEXT NOT NULL,
+      timestamp_epoch INTEGER NOT NULL,
+      legal_covenant TEXT NOT NULL,
+      permitted_uses TEXT, -- JSON array of strings
+      territory TEXT DEFAULT 'Worldwide',
+      exclusivity TEXT DEFAULT 'exclusive',
+      verification_status TEXT DEFAULT 'sealed', -- 'sealed', 'registered', 'revoked'
+      file_name TEXT,
+      file_size TEXT,
+      notes TEXT,
+      created_by TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+    );
   `);
 
   // Safe incremental migrations for existing databases
@@ -1005,6 +1034,39 @@ export function initializeDatabase() {
     `);
   } catch {}
 
+  // 18. Automated Slip Sheets Safe Migration
+  try {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS ip_slip_sheets (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL,
+        serial_number TEXT UNIQUE NOT NULL,
+        title TEXT NOT NULL,
+        asset_type TEXT NOT NULL,
+        source_module TEXT NOT NULL,
+        source_record_id TEXT,
+        creator_name TEXT NOT NULL,
+        creator_role TEXT,
+        ownership_percentage REAL DEFAULT 100,
+        fingerprint_sha256 TEXT NOT NULL,
+        timestamp_iso TEXT NOT NULL,
+        timestamp_epoch INTEGER NOT NULL,
+        legal_covenant TEXT NOT NULL,
+        permitted_uses TEXT,
+        territory TEXT DEFAULT 'Worldwide',
+        exclusivity TEXT DEFAULT 'exclusive',
+        verification_status TEXT DEFAULT 'sealed',
+        file_name TEXT,
+        file_size TEXT,
+        notes TEXT,
+        created_by TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+      );
+    `);
+  } catch {}
+
   // 17. Studio DAW Sessions Safe Migration
   try {
     db.exec(`
@@ -1042,6 +1104,39 @@ export function initializeDatabase() {
     `);
   } catch {}
 
+  // 18. Automated Slip Sheets Safe Migration
+  try {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS ip_slip_sheets (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL,
+        serial_number TEXT UNIQUE NOT NULL,
+        title TEXT NOT NULL,
+        asset_type TEXT NOT NULL,
+        source_module TEXT NOT NULL,
+        source_record_id TEXT,
+        creator_name TEXT NOT NULL,
+        creator_role TEXT,
+        ownership_percentage REAL DEFAULT 100,
+        fingerprint_sha256 TEXT NOT NULL,
+        timestamp_iso TEXT NOT NULL,
+        timestamp_epoch INTEGER NOT NULL,
+        legal_covenant TEXT NOT NULL,
+        permitted_uses TEXT,
+        territory TEXT DEFAULT 'Worldwide',
+        exclusivity TEXT DEFAULT 'exclusive',
+        verification_status TEXT DEFAULT 'sealed',
+        file_name TEXT,
+        file_size TEXT,
+        notes TEXT,
+        created_by TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+      );
+    `);
+  } catch {}
+
   // In production database, purge fake demo users only if real registered members exist
   if (!isTestRun) {
     try {
@@ -1059,6 +1154,113 @@ export function initializeDatabase() {
     seedData();
   } catch (e) {
     console.error('[WINDERVALE WARNING] Non-fatal error during seedData:', e);
+  }
+
+  // Ensure initial IP slip sheets exist for demo project
+  try {
+    const projExists = db.prepare('SELECT id FROM projects WHERE id = ?').get('proj-dissolve');
+    if (projExists) {
+      const existingSlips = (db.prepare('SELECT count(*) as count FROM ip_slip_sheets WHERE project_id = ?').get('proj-dissolve') as any)?.count || 0;
+      if (existingSlips === 0) {
+        seedDefaultSlipSheets('proj-dissolve');
+      }
+    }
+  } catch {}
+}
+
+export function seedDefaultSlipSheets(projId = 'proj-dissolve') {
+  try {
+    const insertSlipSheet = db.prepare(`
+      INSERT OR REPLACE INTO ip_slip_sheets (
+        id, project_id, serial_number, title, asset_type, source_module, source_record_id,
+        creator_name, creator_role, ownership_percentage, fingerprint_sha256,
+        timestamp_iso, timestamp_epoch, legal_covenant, permitted_uses, territory,
+        exclusivity, verification_status, file_name, file_size, notes, created_by, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    insertSlipSheet.run(
+      'slip-1',
+      projId,
+      'WV-SLIP-2026-9A4B-8812',
+      'The Dissolve - Shooting Screenplay & Director Treatment (Draft 4.2)',
+      'Script / Screenplay',
+      'rights',
+      'r-1',
+      'Maya Rao',
+      'Director / Writer',
+      45.0,
+      'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+      '2026-09-02T10:15:00.000Z',
+      1788344100000,
+      'This document certifies that the creative work described herein was formally deposited, registered, and cryptographically fingerprinted in the Windervale Creative OS project registry. The creator reserves all moral and statutory rights under international copyright agreements (Berne Convention, WIPO Copyright Treaty). Unauthorized reproduction, adaptation, distribution, AI model ingestion, or unlicensed exploitation is strictly prohibited without prior written covenant.',
+      JSON.stringify(['reproduce', 'adapt', 'exhibit', 'monetize']),
+      'Worldwide',
+      'exclusive',
+      'sealed',
+      'The_Dissolve_Screenplay_v4.2.pdf',
+      '1.8 MB',
+      'Official locked shooting screenplay deposited prior to 16mm camera production.',
+      'u-maya',
+      '2026-09-02T10:15:00.000Z',
+      '2026-09-02T10:15:00.000Z'
+    );
+
+    insertSlipSheet.run(
+      'slip-2',
+      projId,
+      'WV-SLIP-2026-72C1-4D90',
+      'The Dissolve - Original 16mm Analog Film Score & 24-Bit Stems',
+      'Master Recording',
+      'studio',
+      'r-2',
+      'Arjun Mehta',
+      'Sound Designer & Composer',
+      25.0,
+      '9f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069',
+      '2026-09-04T14:30:00.000Z',
+      1788532200000,
+      'This document certifies that the master sound recording and musical score described herein were deposited and fingerprinted in the Windervale OS. The composer retains all mechanical, synchronization, and publishing ownership shares.',
+      JSON.stringify(['sync', 'distribute', 'license', 'monetize']),
+      'Worldwide',
+      'exclusive',
+      'sealed',
+      'The_Dissolve_Score_24Bit_Stems.zip',
+      '420 MB',
+      '24-Bit 96kHz multitrack stems and master audio recordings captured in Rajasthan.',
+      'u-arjun',
+      '2026-09-04T14:30:00.000Z',
+      '2026-09-04T14:30:00.000Z'
+    );
+
+    insertSlipSheet.run(
+      'slip-3',
+      projId,
+      'WV-SLIP-2026-33E5-BF14',
+      '16mm Kodak Vision3 Celluloid Camera Negatives & Lab Prints',
+      'Footage / Film Print',
+      'rights',
+      'r-3',
+      'Sara Khan',
+      'Director of Photography',
+      20.0,
+      'c5d2e3f4a1b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4',
+      '2026-09-05T09:45:00.000Z',
+      1788601500000,
+      'This document certifies the physical deposit and digital registration of raw 16mm celluloid negative camera rolls and laboratory optical prints.',
+      JSON.stringify(['exhibit', 'reproduce', 'distribute']),
+      'Worldwide',
+      'exclusive',
+      'sealed',
+      'Rolls_01_to_12_KodakVision3_CanisterLog.pdf',
+      '4.2 MB',
+      'Original camera canister negative manifests with laboratory timing certificates.',
+      'u-sara',
+      '2026-09-05T09:45:00.000Z',
+      '2026-09-05T09:45:00.000Z'
+    );
+  } catch (e) {
+    console.error('Error seeding default slip sheets:', e);
   }
 }
 
@@ -1246,7 +1448,9 @@ export const ALL_DATABASE_TABLES = [
   'workspace_activity',
   'user_blocks',
   'user_reports',
-  'project_discussions'
+  'project_discussions',
+  'studio_daw_sessions',
+  'ip_slip_sheets'
 ];
 
 /**
@@ -1732,6 +1936,97 @@ export function seedTestFixtures() {
     insertCredit.run('crd-2', projId, 'ORIGINAL SCORE & SOUND DESIGN', 'Arjun Mehta', 'u-arjun', 'Field recordings & tape modulation', 2, now);
     insertCredit.run('crd-3', projId, 'DIRECTOR OF PHOTOGRAPHY', 'Sara Khan', 'u-sara', 'Shot on Kodak 16mm film', 3, now);
     insertCredit.run('crd-4', projId, 'PRINT TYPOGRAPHY & TITLE CARDS', 'Elena Rostova', 'u-elena', 'Custom handset letterpress titles', 4, now);
+
+    // 13. IP SLIP SHEETS & TIME-STAMPED PROTECTION
+    const insertSlipSheet = db.prepare(`
+      INSERT OR REPLACE INTO ip_slip_sheets (
+        id, project_id, serial_number, title, asset_type, source_module, source_record_id,
+        creator_name, creator_role, ownership_percentage, fingerprint_sha256,
+        timestamp_iso, timestamp_epoch, legal_covenant, permitted_uses, territory,
+        exclusivity, verification_status, file_name, file_size, notes, created_by, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    insertSlipSheet.run(
+      'slip-1',
+      projId,
+      'WV-SLIP-2026-9A4B-8812',
+      'The Dissolve - Shooting Screenplay & Director Treatment (Draft 4.2)',
+      'Script / Screenplay',
+      'rights',
+      'r-1',
+      'Maya Rao',
+      'Director / Writer',
+      45.0,
+      'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+      '2026-09-02T10:15:00.000Z',
+      1788344100000,
+      'This document certifies that the creative work described herein was formally deposited, registered, and cryptographically fingerprinted in the Windervale Creative OS project registry. The creator reserves all moral and statutory rights under international copyright agreements (Berne Convention, WIPO Copyright Treaty). Unauthorized reproduction, adaptation, distribution, AI model ingestion, or unlicensed exploitation is strictly prohibited without prior written covenant.',
+      JSON.stringify(['reproduce', 'adapt', 'exhibit', 'monetize']),
+      'Worldwide',
+      'exclusive',
+      'sealed',
+      'The_Dissolve_Screenplay_v4.2.pdf',
+      '1.8 MB',
+      'Official locked shooting screenplay deposited prior to 16mm camera production.',
+      'u-maya',
+      '2026-09-02T10:15:00.000Z',
+      '2026-09-02T10:15:00.000Z'
+    );
+
+    insertSlipSheet.run(
+      'slip-2',
+      projId,
+      'WV-SLIP-2026-72C1-4D90',
+      'The Dissolve - Original 16mm Analog Film Score & 24-Bit Stems',
+      'Master Recording',
+      'studio',
+      'r-2',
+      'Arjun Mehta',
+      'Sound Designer & Composer',
+      25.0,
+      '9f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069',
+      '2026-09-04T14:30:00.000Z',
+      1788532200000,
+      'This document certifies that the master sound recording and musical score described herein were deposited and fingerprinted in the Windervale OS. The composer retains all mechanical, synchronization, and publishing ownership shares.',
+      JSON.stringify(['sync', 'distribute', 'license', 'monetize']),
+      'Worldwide',
+      'exclusive',
+      'sealed',
+      'The_Dissolve_Score_24Bit_Stems.zip',
+      '420 MB',
+      '24-Bit 96kHz multitrack stems and master audio recordings captured in Rajasthan.',
+      'u-arjun',
+      '2026-09-04T14:30:00.000Z',
+      '2026-09-04T14:30:00.000Z'
+    );
+
+    insertSlipSheet.run(
+      'slip-3',
+      projId,
+      'WV-SLIP-2026-33E5-BF14',
+      '16mm Kodak Vision3 Celluloid Camera Negatives & Lab Prints',
+      'Footage / Film Print',
+      'rights',
+      'r-3',
+      'Sara Khan',
+      'Director of Photography',
+      20.0,
+      'c5d2e3f4a1b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4',
+      '2026-09-05T09:45:00.000Z',
+      1788601500000,
+      'This document certifies the physical deposit and digital registration of raw 16mm celluloid negative camera rolls and laboratory optical prints.',
+      JSON.stringify(['exhibit', 'reproduce', 'distribute']),
+      'Worldwide',
+      'exclusive',
+      'sealed',
+      'Rolls_01_to_12_KodakVision3_CanisterLog.pdf',
+      '4.2 MB',
+      'Original camera canister negative manifests with laboratory timing certificates.',
+      'u-sara',
+      '2026-09-05T09:45:00.000Z',
+      '2026-09-05T09:45:00.000Z'
+    );
 
     // Project 2: BLACKPRINT ZINE
     const projId2 = 'proj-blackprint';

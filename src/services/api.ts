@@ -5,7 +5,8 @@ import {
   FinancialTransaction, MoneySummary, OutcomeItem, CreditItem,
   LibraryArticle, FundGrant, NotificationItem, DistributionRecord,
   WaterfallReport, PendingActionItem, Workspace, WorkspaceMember,
-  RightsHistoryItem, WorkspaceActivityItem, WorkspaceSearchResult
+  RightsHistoryItem, WorkspaceActivityItem, WorkspaceSearchResult,
+  IpSlipSheet
 } from '../types';
 
 const API_BASE = '/api';
@@ -821,6 +822,52 @@ export const api = {
 
   async deleteRight(projectId: string, id: string): Promise<{ success: boolean }> {
     const res = await fetch(`${API_BASE}/projects/${projectId}/workspace/rights/${id}`, {
+      method: 'DELETE',
+      headers: getHeaders(true),
+    });
+    return handleResponse(res);
+  },
+
+  // IP SLIP SHEETS & TIME-STAMPED IP PROTECTION
+  async getSlipSheets(projectId: string): Promise<{ slip_sheets: IpSlipSheet[] }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/workspace/slip-sheets`, {
+      headers: getHeaders(true),
+    });
+    return handleResponse(res);
+  },
+
+  async createSlipSheet(projectId: string, data: Partial<IpSlipSheet>): Promise<{ slip_sheet: IpSlipSheet }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/workspace/slip-sheets`, {
+      method: 'POST',
+      headers: getHeaders(true),
+      body: JSON.stringify(data),
+    });
+    return handleResponse(res);
+  },
+
+  async stampRightsSlipSheet(projectId: string, rightId: string): Promise<{ slip_sheet: IpSlipSheet; message?: string }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/workspace/slip-sheets/stamp-rights/${rightId}`, {
+      method: 'POST',
+      headers: getHeaders(true),
+    });
+    return handleResponse(res);
+  },
+
+  async stampStudioSlipSheet(projectId: string, type: 'daw' | 'asset', itemId: string): Promise<{ slip_sheet: IpSlipSheet }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/workspace/slip-sheets/stamp-studio/${type}/${itemId}`, {
+      method: 'POST',
+      headers: getHeaders(true),
+    });
+    return handleResponse(res);
+  },
+
+  async verifySlipSheet(serialOrHash: string): Promise<{ verified: boolean; record?: any; message?: string }> {
+    const res = await fetch(`${API_BASE}/workspace/verify-slip-sheet/${encodeURIComponent(serialOrHash)}`);
+    return handleResponse(res);
+  },
+
+  async deleteSlipSheet(projectId: string, id: string): Promise<{ success: boolean }> {
+    const res = await fetch(`${API_BASE}/projects/${projectId}/workspace/slip-sheets/${id}`, {
       method: 'DELETE',
       headers: getHeaders(true),
     });

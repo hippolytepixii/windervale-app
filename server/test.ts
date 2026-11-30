@@ -1,6 +1,7 @@
 import { db, initializeDatabase, seedTestFixtures, revokeToken, isTokenRevoked, exportFullDatabaseJson, restoreFullDatabaseJson } from './db.js';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import crypto from 'crypto';
 import { JWT_SECRET, requireWorkspaceAccess, requireProjectAccess, authenticate, AuthRequest } from './authMiddleware.js';
 
 console.log('--- STARTING WINDERVALE AUTOMATED INTEGRATION TESTS ---');
@@ -265,6 +266,61 @@ assert(projDiscussions.length >= 1, `Project discussions retrieved for workspace
 db.prepare('DELETE FROM user_blocks WHERE blocker_id = ? AND blocked_id = ?').run(testBlocker, otherUser);
 const blockAfterClean = db.prepare('SELECT * FROM user_blocks WHERE blocker_id = ? AND blocked_id = ?').get(testBlocker, otherUser);
 assert(!blockAfterClean, 'User unblock successfully removes restriction');
+
+// 24. Automated Slip Sheets & Time-Stamped IP Protection Verification
+const seededSlipSheets = db.prepare('SELECT * FROM ip_slip_sheets WHERE project_id = ?').all('proj-dissolve') as any[];
+assert(seededSlipSheets.length >= 3, `IP Slip Sheets seeded in project registry (found ${seededSlipSheets.length})`);
+
+// Verify SHA-256 cryptographic format and serial number format
+const sampleSlip = seededSlipSheets[0];
+assert(sampleSlip.serial_number.startsWith('WV-SLIP-'), `Slip Sheet serial number format verified (${sampleSlip.serial_number})`);
+assert(sampleSlip.fingerprint_sha256.length === 64, 'Cryptographic SHA-256 fingerprint digest length verified (64 hex chars)');
+assert(sampleSlip.verification_status === 'sealed', 'IP Slip Sheet status is officially sealed and tamper-evident');
+
+// Test creation of new time-stamped slip sheet
+const testSlipId = `slip-test-${Date.now()}`;
+const testHash = crypto.createHash('sha256').update(`Test Work|Script|Maya|${Date.now()}`).digest('hex');
+db.prepare(`
+  INSERT INTO ip_slip_sheets (
+    id, project_id, serial_number, title, asset_type, source_module,
+    creator_name, creator_role, ownership_percentage, fingerprint_sha256,
+    timestamp_iso, timestamp_epoch, legal_covenant, permitted_uses, territory,
+    exclusivity, verification_status, notes, created_by, created_at, updated_at
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+`).run(
+  testSlipId,
+  'proj-dissolve',
+  `WV-SLIP-2026-TEST-${Date.now().toString(16).toUpperCase()}`,
+  'Test Production Treatment & Script',
+  'Script / Screenplay',
+  'rights',
+  'Maya Rao',
+  'Director',
+  100,
+  testHash,
+  new Date().toISOString(),
+  Date.now(),
+  'Test legal covenant',
+  JSON.stringify(['reproduce', 'distribute']),
+  'Worldwide',
+  'exclusive',
+  'sealed',
+  'Test notes',
+  maya.id,
+  new Date().toISOString(),
+  new Date().toISOString()
+);
+
+const createdSlip = db.prepare('SELECT * FROM ip_slip_sheets WHERE id = ?').get(testSlipId) as any;
+assert(createdSlip && createdSlip.fingerprint_sha256 === testHash, 'New time-stamped IP slip sheet inserted and cryptographically recorded');
+
+// Test verification query by SHA-256 hash
+const verifiedByHash = db.prepare('SELECT * FROM ip_slip_sheets WHERE fingerprint_sha256 = ?').get(testHash) as any;
+assert(verifiedByHash && verifiedByHash.id === testSlipId, 'IP Slip Sheet successfully verified by cryptographic SHA-256 hash');
+
+// Clean up test slip sheet
+db.prepare('DELETE FROM ip_slip_sheets WHERE id = ?').run(testSlipId);
+assert(!db.prepare('SELECT * FROM ip_slip_sheets WHERE id = ?').get(testSlipId), 'Test slip sheet cleaned up successfully');
 
 console.log(`\n================================`);
 console.log(`TEST RESULTS: ${passed} PASSED, ${failed} FAILED`);

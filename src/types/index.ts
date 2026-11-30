@@ -359,6 +359,34 @@ export interface RightRecord {
   created_at: string;
 }
 
+export interface IpSlipSheet {
+  id: string;
+  project_id: string;
+  serial_number: string;
+  title: string;
+  asset_type: string;
+  source_module: 'rights' | 'studio' | 'project' | 'agreement' | 'custom' | string;
+  source_record_id?: string;
+  creator_name: string;
+  creator_role?: string;
+  ownership_percentage: number;
+  fingerprint_sha256: string;
+  timestamp_iso: string;
+  timestamp_epoch: number;
+  legal_covenant: string;
+  permitted_uses?: string[];
+  territory?: string;
+  exclusivity?: 'exclusive' | 'non-exclusive' | string;
+  verification_status: 'sealed' | 'registered' | 'revoked';
+  file_name?: string;
+  file_size?: string;
+  notes?: string;
+  created_by?: string;
+  creator_user_name?: string;
+  created_at: string;
+  updated_at: string;
+}
+
 // 03. AGREEMENT
 export interface AgreementClause {
   id: string;
