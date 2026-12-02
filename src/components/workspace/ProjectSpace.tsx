@@ -8,7 +8,7 @@ import { MonogramSeal } from '../common/MonogramSeal';
 import {
   ArrowLeft, ArrowRight, ChevronRight, Layers, FileSignature, CheckCircle,
   AlertTriangle, Bell, ArrowUpRight, Search, Activity, Lock, Unlock,
-  HelpCircle, ChevronDown, ChevronUp, History, Shield, CheckCircle2, X,
+  HelpCircle, History, Shield, CheckCircle2, X,
   PanelLeftClose, PanelLeftOpen, MessageSquare
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -94,18 +94,8 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
   const [agreements, setAgreements] = useState<AgreementItem[]>([]);
   const [pendingActions, setPendingActions] = useState<PendingActionItem[]>([]);
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
-  const [summaryData, setSummaryData] = useState<{
-    urgentTasks: any[];
-    recentActivity: any[];
-    toolCounts: Record<string, number>;
-  } | null>(null);
   const [userRole, setUserRole] = useState<'owner' | 'member' | 'viewer'>('viewer');
   const [loading, setLoading] = useState(true);
-
-  // Project context panel toggle:
-  // First tool ('00_PROJECT'): open by default.
-  // Other tools: hidden by default, but can be viewed anytime via 'Show Brief'.
-  const [showProjectContext, setShowProjectContext] = useState(false);
 
   // Sensitive lock state
   const [isSensitiveUnlocked, setIsSensitiveUnlocked] = useState(false);
@@ -173,24 +163,13 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
     }
   }, [activeModule]);
 
-  // Keep brief open by default only on the first tool ('00_PROJECT');
-  // keep it hidden by default on all other tools while giving an option to view it.
-  useEffect(() => {
-    if (activeModule === '00_PROJECT') {
-      setShowProjectContext(true);
-    } else {
-      setShowProjectContext(false);
-    }
-  }, [activeModule]);
-
   const loadProject = async () => {
     setLoading(true);
     try {
-      const [projData, agreeData, actionsData, summData] = await Promise.all([
+      const [projData, agreeData, actionsData] = await Promise.all([
         api.getProject(projectId),
         api.getAgreements(projectId).catch(() => ({ agreements: [] })),
-        api.getPendingActions(projectId).catch(() => ({ pendingActions: [] })),
-        api.getWorkspaceSummary(projectId).catch(() => null)
+        api.getPendingActions(projectId).catch(() => ({ pendingActions: [] }))
       ]);
 
       setProject(projData.project);
@@ -198,7 +177,6 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
       setUserRole(projData.userRole || 'viewer');
       setAgreements(agreeData.agreements || []);
       setPendingActions(actionsData.pendingActions || []);
-      if (summData) setSummaryData(summData);
 
       // Check if project belongs to a workspace with sensitive lock
       if (projData.project?.workspace_id) {
@@ -535,10 +513,6 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
       </div>
     );
   }
-
-  // Calculate project intelligence metrics
-  const toolCounts = summaryData?.toolCounts || {};
-  const totalRecords = Object.values(toolCounts).reduce((a, b) => a + b, 0);
 
   // Shared Modals (Search, Activity Log, Project Discussions Group Chat)
   const renderSharedModals = () => (
@@ -989,81 +963,6 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
 
         {/* MIDDLE COLUMN: Active Tool View Area */}
         <section className="flex-1 min-w-0 bg-white flex flex-col h-full overflow-y-auto">
-          {/* Top Project Context Intelligence Header (Answers the Core Questions) */}
-          <div className="border-b-[2.5px] border-black bg-[#FFFDF9] shrink-0">
-            <div className={`px-4 py-2 bg-[#fbf6f0] flex items-center justify-between ${showProjectContext ? 'border-b border-black/20' : ''}`}>
-              <div className="flex items-center gap-2">
-                {!isSidebarOpen && (
-                  <button
-                    onClick={() => setIsSidebarOpen(true)}
-                    className="p-1 bg-black text-white hover:bg-zinc-800 border border-black cursor-pointer transition-colors flex items-center gap-1 font-mono text-[9px] uppercase font-bold mr-1"
-                    title="Show Sidebar"
-                  >
-                    <PanelLeftOpen className="w-3 h-3" />
-                    <span>Sidebar</span>
-                  </button>
-                )}
-                <span className="w-2 h-2 rounded-full bg-black" />
-                <span className="font-mono text-[10px] uppercase font-bold tracking-wider text-black">
-                  PROJECT CONTEXT &middot; {project.title}
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setDiscussionsModalOpen(true)}
-                  className="font-mono text-[10px] text-black hover:text-white hover:bg-black flex items-center gap-1.5 uppercase cursor-pointer px-2.5 py-1 bg-white border border-black transition-colors shadow-[1px_1px_0px_#000]"
-                  title="Open Project Discussions"
-                >
-                  <MessageSquare className="w-3 h-3" />
-                  <span>Discussions</span>
-                </button>
-                <button
-                  onClick={() => setShowProjectContext(!showProjectContext)}
-                  className="font-mono text-[10px] text-black hover:text-black flex items-center gap-1.5 uppercase cursor-pointer px-2.5 py-1 bg-white hover:bg-black hover:text-white border border-black transition-colors shadow-[1px_1px_0px_#000]"
-                  title={showProjectContext ? 'Collapse Project Brief' : 'Expand Project Brief'}
-                >
-                  <span>{showProjectContext ? 'Hide Brief' : 'Show Brief'}</span>
-                  {showProjectContext ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-                </button>
-              </div>
-            </div>
-
-            {showProjectContext && (
-              <div className="p-4 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 text-xs font-mono divide-x divide-black/10">
-                <div className="pr-3 space-y-1">
-                  <span className="text-[9px] uppercase text-black/50 font-bold block">01. WHAT AM I IN?</span>
-                  <span className="font-bold text-black block truncate">{project.title}</span>
-                  <span className="text-[10px] text-black uppercase font-bold">[{project.project_type}]</span>
-                </div>
-                <div className="px-3 space-y-1">
-                  <span className="text-[9px] uppercase text-black/50 font-bold block">02. WHO IS WORKING?</span>
-                  <span className="font-bold text-black block">{members.length} Active Crew</span>
-                  <span className="text-[10px] text-black/60 truncate block">{members[0]?.name || 'Creator'}</span>
-                </div>
-                <div className="px-3 space-y-1">
-                  <span className="text-[9px] uppercase text-black/50 font-bold block">03. WHAT HAS BEEN DONE?</span>
-                  <span className="font-bold text-black block">{toolCounts.tasks || 0} Tasks Logged</span>
-                  <span className="text-[10px] text-[#2D7A4C] font-bold">Consensus Active</span>
-                </div>
-                <div className="px-3 space-y-1">
-                  <span className="text-[9px] uppercase text-black/50 font-bold block">04. WHAT NEEDS TO HAPPEN?</span>
-                  <span className="font-bold text-black block">{pendingActions.length} Actions Required</span>
-                  <span className="text-[10px] text-black/60">{toolCounts.milestones || 0} Milestones</span>
-                </div>
-                <div className="px-3 space-y-1">
-                  <span className="text-[9px] uppercase text-black/50 font-bold block">05. WHAT IS RECORDED?</span>
-                  <span className="font-bold text-black block">{totalRecords} Immutable Records</span>
-                  <span className="text-[10px] text-black/60">{toolCounts.rights || 0} Rights Splits</span>
-                </div>
-                <div className="pl-3 space-y-1">
-                  <span className="text-[9px] uppercase text-black/50 font-bold block">06. CURRENT STATE</span>
-                  <span className="font-bold text-black uppercase block">{project.status || 'Development'}</span>
-                  <span className="text-[10px] text-black/60">Updated: {new Date(project.updated_at || project.created_at).toLocaleDateString()}</span>
-                </div>
-              </div>
-            )}
-          </div>
-
           {/* Cross-Project Pending Actions Banner */}
           {pendingActions.length > 0 && (
             <div className="bg-[#FFFDF9] border-b-[2.5px] border-black p-3.5 space-y-2 shrink-0">
