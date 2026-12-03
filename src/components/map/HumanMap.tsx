@@ -1,23 +1,77 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { geoNaturalEarth1, geoPath } from 'd3-geo';
+import * as topojson from 'topojson-client';
+import countriesAtlas from 'world-atlas/countries-110m.json';
 import { api } from '../../services/api';
 import { Profile } from '../../types';
 import { useAuth } from '../../context/AuthContext';
+import { resolveProfileCountryCoords } from '../../utils/countryGeo';
 import { MonogramSeal } from '../common/MonogramSeal';
 import { SafetyActionModal } from '../common/SafetyActionModal';
-import { X, Send, Compass, UserPlus, Check, Clock, ShieldAlert } from 'lucide-react';
+import {
+  X,
+  UserPlus,
+  Check,
+  Clock,
+  ShieldAlert,
+  Plus,
+  Minus,
+  RotateCcw,
+  Crosshair,
+} from 'lucide-react';
 
 interface HumanMapProps {
   onOpenProfile: (userId: string) => void;
+}
+
+const VIEW_WIDTH = 1000;
+const VIEW_HEIGHT = 500;
+
+// Map normalized country display names to world-atlas TopoJSON properties.name
+const TOPO_NAME_ALIASES: Record<string, string> = {
+  'united states': 'United States of America',
+  'dr congo': 'Dem. Rep. Congo',
+  'czech republic': 'Czechia',
+  'bosnia and herzegovina': 'Bosnia and Herz.',
+  'dominican republic': 'Dominican Rep.',
+  'ivory coast': "Côte d'Ivoire",
+  'south korea': 'South Korea',
+  'north korea': 'North Korea',
+  'north macedonia': 'Macedonia',
+};
+
+function matchesTopoCountry(topoName: string | undefined, countryName: string): boolean {
+  if (!topoName || !countryName) return false;
+  const t = topoName.toLowerCase().trim();
+  const c = countryName.toLowerCase().trim();
+  if (t === c) return true;
+  const alias = TOPO_NAME_ALIASES[c];
+  if (alias && t === alias.toLowerCase()) return true;
+  return false;
+}
+
+function formatShortCountryLabel(countryName: string): string {
+  const lc = countryName.toLowerCase().trim();
+  if (lc === 'united states' || lc === 'united states of america') return 'USA';
+  if (lc === 'united kingdom') return 'UK';
+  if (lc === 'united arab emirates') return 'UAE';
+  if (lc === 'south korea') return 'S. KOREA';
+  if (lc === 'new zealand') return 'NZ';
+  if (lc === 'south africa') return 'S. AFRICA';
+  return countryName.toUpperCase();
 }
 
 export const HumanMap: React.FC<HumanMapProps> = ({ onOpenProfile }) => {
   const { user, profile } = useAuth();
   const [creatives, setCreatives] = useState<Profile[]>([]);
   const [selectedCreative, setSelectedCreative] = useState<Profile | null>(null);
+  const [hoveredCreativeId, setHoveredCreativeId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Connection dispatch & status
-  const [existingConnections, setExistingConnections] = useState<Record<string, 'pending' | 'accepted' | 'declined'>>({});
+  // Connection dispatch & status (100% preserved)
+  const [existingConnections, setExistingConnections] = useState<
+    Record<string, 'pending' | 'accepted' | 'declined'>
+  >({});
   const [connectModalOpen, setConnectModalOpen] = useState(false);
   const [connectMessage, setConnectMessage] = useState('');
   const [connectSuccess, setConnectSuccess] = useState(false);
@@ -26,18 +80,13 @@ export const HumanMap: React.FC<HumanMapProps> = ({ onOpenProfile }) => {
   const [sentRequestIds, setSentRequestIds] = useState<Set<string>>(new Set());
   const [safetyCreative, setSafetyCreative] = useState<Profile | null>(null);
 
-  // Canvas map interaction state
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [zoom, setZoom] = useState(1.2);
+  // Vector SVG pan & zoom state
+  const svgContainerRef = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [dragDistance, setDragDistance] = useState(0);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
-  const [hasCentered, setHasCentered] = useState(false);
-
-  // Geographic coordinates for the current approved user
-  const myLat = profile?.latitude || 19.0760;
-  const myLng = profile?.longitude || 72.8777;
 
   useEffect(() => {
     loadCreatives();
@@ -71,304 +120,216 @@ export const HumanMap: React.FC<HumanMapProps> = ({ onOpenProfile }) => {
     }
   };
 
-  const projectGeo = (lat: number, lng: number, width: number, height: number) => {
-    const x = ((lng + 180) * (width / 360)) * zoom + pan.x;
-    const y = (((-1 * lat) + 90) * (height / 180)) * zoom + pan.y;
-    return { x, y };
-  };
+  // Precompute crisp Natural Earth coastline path & country features once
+  const { projection, coastlinePath, countryFeatures } = useMemo(() => {
+    const atlas: any = countriesAtlas;
+    const allGeometries: any[] = atlas.objects.countries.geometries || [];
+    // Omit Antarctica (ISO numeric '010') to match the clean balanced world silhouette
+    const nonAntarcticaGeoms = allGeometries.filter((g) => g.id !== '010');
 
-  // Helper to compute projected position with radial dispersion for co-located nodes
-  const getCreativePos = (c: Profile, index: number, width: number, height: number) => {
-    if (!c.latitude || !c.longitude) return { x: -999, y: -999 };
-    const base = projectGeo(c.latitude, c.longitude, width, height);
-    const myPos = projectGeo(myLat, myLng, width, height);
+    const mergedLand: any = topojson.merge(atlas, nonAntarcticaGeoms);
+    const countriesFc: any = topojson.feature(atlas, {
+      type: 'GeometryCollection',
+      geometries: nonAntarcticaGeoms,
+    } as any);
 
-    // If candidate shares coordinates with YOU (within 25px)
-    const distToMe = Math.hypot(base.x - myPos.x, base.y - myPos.y);
-    if (distToMe < 30) {
-      // Disperse radially around YOU so candidate is not swallowed or obscured
-      const angle = (index * (Math.PI * 2 / Math.max(1, creatives.length))) + 0.6;
+    const proj = geoNaturalEarth1().fitExtent(
+      [
+        [28, 22],
+        [VIEW_WIDTH - 28, VIEW_HEIGHT - 22],
+      ],
+      mergedLand
+    );
+
+    const pathGen = geoPath(proj);
+    const mergedOutlinePath = pathGen(mergedLand) || '';
+
+    const features = (countriesFc.features || []).map((f: any) => ({
+      id: f.id,
+      name: f.properties?.name || '',
+      d: pathGen(f) || '',
+    }));
+
+    return {
+      projection: proj,
+      coastlinePath: mergedOutlinePath,
+      countryFeatures: features,
+    };
+  }, []);
+
+  // Resolve YOUR country coordinates strictly by country
+  const myGeo = useMemo(() => {
+    const resolved = resolveProfileCountryCoords(
+      profile?.country,
+      profile?.location,
+      profile?.latitude,
+      profile?.longitude
+    );
+    const projected = projection([resolved.lng, resolved.lat]) || [VIEW_WIDTH / 2, VIEW_HEIGHT / 2];
+    return {
+      ...resolved,
+      x: projected[0],
+      y: projected[1],
+    };
+  }, [profile, projection]);
+
+  // Resolve every matched creative's dot strictly by country with gentle per-country dispersion
+  const plottedCreatives = useMemo(() => {
+    // Group creatives by resolved country name so dots in the same country never stack invisibly
+    const byCountryCount = new Map<string, number>();
+    const resolvedList = creatives.map((c) => {
+      const geo = resolveProfileCountryCoords(c.country, c.location, c.latitude, c.longitude);
+      const key = geo.countryName.toLowerCase();
+      const idxInCountry = byCountryCount.get(key) || 0;
+      byCountryCount.set(key, idxInCountry + 1);
+      return { creative: c, geo, idxInCountry, key };
+    });
+
+    const myCountryKey = myGeo.countryName.toLowerCase();
+
+    return resolvedList.map(({ creative, geo, idxInCountry, key }) => {
+      const base = projection([geo.lng, geo.lat]) || [VIEW_WIDTH / 2, VIEW_HEIGHT / 2];
+      const totalInCountry = byCountryCount.get(key) || 1;
+      const sharesWithMe = key === myCountryKey;
+
+      let x = base[0];
+      let y = base[1];
+
+      if (sharesWithMe) {
+        // Place neatly in a small ring around YOU inside the same country
+        const angle = (idxInCountry / Math.max(1, totalInCountry)) * Math.PI * 2 + 0.55;
+        const radius = 14 + Math.floor(idxInCountry / 6) * 10;
+        x = base[0] + Math.cos(angle) * radius;
+        y = base[1] + Math.sin(angle) * radius;
+      } else if (totalInCountry > 1) {
+        // Disperse slightly around the country visual center so every dot stays on that country
+        const angle = (idxInCountry / totalInCountry) * Math.PI * 2 - Math.PI / 4;
+        const radius = 8 + Math.floor(idxInCountry / 6) * 8;
+        x = base[0] + Math.cos(angle) * radius;
+        y = base[1] + Math.sin(angle) * radius;
+      }
+
       return {
-        x: base.x + Math.cos(angle) * 55,
-        y: base.y + Math.sin(angle) * 55
+        creative,
+        countryName: geo.countryName,
+        shortCountry: formatShortCountryLabel(geo.countryName),
+        x,
+        y,
       };
+    });
+  }, [creatives, myGeo.countryName, projection]);
+
+  // Active highlighted country (hovered or selected creative's country)
+  const activeCountryName = useMemo(() => {
+    if (hoveredCreativeId) {
+      const found = plottedCreatives.find((p) => p.creative.user_id === hoveredCreativeId);
+      if (found) return found.countryName;
     }
-
-    // Check if co-located with an earlier creative in the list
-    for (let i = 0; i < index; i++) {
-      const other = creatives[i];
-      if (other.latitude && other.longitude) {
-        const otherBase = projectGeo(other.latitude, other.longitude, width, height);
-        if (Math.hypot(base.x - otherBase.x, base.y - otherBase.y) < 25) {
-          const angle = (index * 1.8);
-          return {
-            x: base.x + Math.cos(angle) * 35,
-            y: base.y + Math.sin(angle) * 35
-          };
-        }
-      }
+    if (selectedCreative) {
+      const found = plottedCreatives.find((p) => p.creative.user_id === selectedCreative.user_id);
+      if (found) return found.countryName;
     }
+    return null;
+  }, [hoveredCreativeId, selectedCreative, plottedCreatives]);
 
-    return base;
-  };
+  // Distinct countries represented in matches
+  const matchedCountriesCount = useMemo(() => {
+    const s = new Set(plottedCreatives.map((p) => p.countryName.toLowerCase()));
+    return s.size;
+  }, [plottedCreatives]);
 
-  // Dynamic canvas resizing to fill container & center map on mount
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    const resizeCanvas = () => {
-      const parent = canvas.parentElement;
-      if (!parent) return;
-      const width = parent.clientWidth;
-      const height = parent.clientHeight;
-      if (width > 0 && height > 0 && (canvas.width !== width || canvas.height !== height)) {
-        canvas.width = width;
-        canvas.height = height;
-        if (!hasCentered) {
-          const centerPanX = (width / 2) - ((myLng + 180) * (width / 360)) * zoom;
-          const centerPanY = (height / 2) - (((-1 * myLat) + 90) * (height / 180)) * zoom;
-          setPan({ x: centerPanX, y: centerPanY });
-          setHasCentered(true);
-        }
-      }
-    };
-
-    resizeCanvas();
-    window.addEventListener('resize', resizeCanvas);
-    return () => window.removeEventListener('resize', resizeCanvas);
-  }, [hasCentered, myLng, myLat, zoom]);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    let animId: number;
-    let pulse = 0;
-
-    const render = () => {
-      pulse = (pulse + 0.04) % (Math.PI * 2);
-      // 90s Broadsheet Newsprint Parchment Map Background
-      ctx.fillStyle = '#fcfaf7';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      // Graticules / Grid Lines (Subtle ink lines)
-      ctx.strokeStyle = 'rgba(0, 0, 0, 0.08)';
-      ctx.lineWidth = 0.5;
-      for (let lat = -80; lat <= 80; lat += 20) {
-        const p1 = projectGeo(lat, -180, canvas.width, canvas.height);
-        const p2 = projectGeo(lat, 180, canvas.width, canvas.height);
-        ctx.beginPath();
-        ctx.moveTo(p1.x, p1.y);
-        ctx.lineTo(p2.x, p2.y);
-        ctx.stroke();
-      }
-      for (let lng = -180; lng <= 180; lng += 30) {
-        const p1 = projectGeo(90, lng, canvas.width, canvas.height);
-        const p2 = projectGeo(-90, lng, canvas.width, canvas.height);
-        ctx.beginPath();
-        ctx.moveTo(p1.x, p1.y);
-        ctx.lineTo(p2.x, p2.y);
-        ctx.stroke();
-      }
-
-      // Equator & Prime Meridian
-      ctx.strokeStyle = 'rgba(0, 0, 0, 0.22)';
-      ctx.lineWidth = 1;
-      const eq1 = projectGeo(0, -180, canvas.width, canvas.height);
-      const eq2 = projectGeo(0, 180, canvas.width, canvas.height);
-      ctx.beginPath();
-      ctx.moveTo(eq1.x, eq1.y);
-      ctx.lineTo(eq2.x, eq2.y);
-      ctx.stroke();
-
-      // Continents Abstract Outlines (Crisp Ivory Landmass with Stark Black Ink Outlines)
-      ctx.fillStyle = '#fbf6f0';
-      ctx.strokeStyle = '#000000';
-      ctx.lineWidth = 1.5;
-      const continents = [
-        [[-165, 70], [-135, 60], [-125, 48], [-120, 35], [-105, 20], [-80, 25], [-75, 40], [-60, 48], [-80, 60], [-95, 72]],
-        [[-80, 10], [-50, -5], [-35, -5], [-40, -22], [-65, -55], [-75, -45], [-80, -20]],
-        [[-10, 38], [30, 32], [40, 20], [70, 20], [80, 10], [105, 10], [120, 22], [140, 38], [140, 65], [70, 70], [25, 70], [5, 60], [-5, 48]],
-        [[-15, 30], [30, 32], [50, 12], [42, -12], [30, -32], [18, -34], [10, -5], [-15, 15]],
-        [[115, -22], [150, -20], [152, -38], [115, -35]]
-      ];
-
-      continents.forEach(poly => {
-        ctx.beginPath();
-        poly.forEach((pt, idx) => {
-          const projected = projectGeo(pt[1], pt[0], canvas.width, canvas.height);
-          if (idx === 0) ctx.moveTo(projected.x, projected.y);
-          else ctx.lineTo(projected.x, projected.y);
-        });
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      });
-
-      // 1. Render YOU Dead-Center
-      const myPos = projectGeo(myLat, myLng, canvas.width, canvas.height);
-
-      // Radar pulse waves around YOU
-      const myWave = 12 + Math.sin(pulse) * 4;
-      ctx.beginPath();
-      ctx.arc(myPos.x, myPos.y, myWave, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(0, 0, 0, 0.4)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
-      // Center disc for YOU
-      ctx.beginPath();
-      ctx.arc(myPos.x, myPos.y, 6, 0, Math.PI * 2);
-      ctx.fillStyle = '#000000';
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = '#ffffff';
-      ctx.stroke();
-
-      // YOU Badge
-      const myBadgeText = `YOU · ${(profile?.location || 'BASE').toUpperCase()}`;
-      ctx.font = 'bold 9px "Space Mono", monospace';
-      const myTextWidth = ctx.measureText(myBadgeText).width;
-      ctx.fillStyle = '#000000';
-      ctx.fillRect(myPos.x - myTextWidth / 2 - 4, myPos.y - 22, myTextWidth + 8, 14);
-      ctx.strokeStyle = '#000000';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(myPos.x - myTextWidth / 2 - 4, myPos.y - 22, myTextWidth + 8, 14);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(myBadgeText, myPos.x - myTextWidth / 2, myPos.y - 11);
-
-      // 2. Render Verified Craft Matches
-      creatives.forEach((c, index) => {
-        if (!c.latitude || !c.longitude) return;
-        const pos = getCreativePos(c, index, canvas.width, canvas.height);
-
-        const isSelected = selectedCreative?.user_id === c.user_id;
-
-        // Draw connection beam between YOU and candidate
-        ctx.beginPath();
-        ctx.setLineDash([2, 4]);
-        ctx.moveTo(myPos.x, myPos.y);
-        ctx.lineTo(pos.x, pos.y);
-        ctx.strokeStyle = isSelected ? '#000000' : 'rgba(0, 0, 0, 0.35)';
-        ctx.lineWidth = isSelected ? 2 : 1;
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        // Candidate Pulse wave
-        const waveSize = 8 + Math.sin(pulse + 1) * 3;
-        ctx.beginPath();
-        ctx.arc(pos.x, pos.y, waveSize, 0, Math.PI * 2);
-        ctx.strokeStyle = isSelected ? '#000000' : 'rgba(0, 0, 0, 0.25)';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-
-        // Node center (Monochrome)
-        ctx.beginPath();
-        ctx.arc(pos.x, pos.y, isSelected ? 5.5 : 4, 0, Math.PI * 2);
-        ctx.fillStyle = isSelected ? '#000000' : '#ffffff';
-        ctx.fill();
-        ctx.strokeStyle = '#000000';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-
-        // Compatibility Tag Stamp directly on map (Monochrome)
-        ctx.fillStyle = '#000000';
-        ctx.strokeStyle = '#000000';
-        ctx.lineWidth = 1.5;
-
-        const craftRole = (c.disciplines?.[0] || 'CREATIVE').toUpperCase();
-        const pct = (c as any).match_percentage || 0;
-        const badgeText = `${pct}% · ${craftRole}`;
-        ctx.font = 'bold 9px "Space Mono", monospace';
-        const textWidth = ctx.measureText(badgeText).width;
-
-        const bx = pos.x + 8;
-        const by = pos.y - 8;
-
-        ctx.fillRect(bx - 2, by - 10, textWidth + 6, 14);
-        ctx.strokeRect(bx - 2, by - 10, textWidth + 6, 14);
-
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText(badgeText, bx + 1, by + 1);
-      });
-
-      animId = requestAnimationFrame(render);
-    };
-
-    render();
-    return () => cancelAnimationFrame(animId);
-  }, [creatives, selectedCreative, zoom, pan, myLat, myLng, profile]);
-
-  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+  // Smooth pan / zoom handlers
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest('[data-map-interactive="true"]')) return;
     setIsDragging(true);
     setDragDistance(0);
     setDragStart({ x: e.clientX - pan.x, y: e.clientY - pan.y });
   };
 
-  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!isDragging) return;
-    setDragDistance(d => d + Math.hypot(e.movementX, e.movementY));
+    setDragDistance((d) => d + Math.hypot(e.movementX, e.movementY));
     setPan({
       x: e.clientX - dragStart.x,
-      y: e.clientY - dragStart.y
+      y: e.clientY - dragStart.y,
     });
   };
 
   const handlePointerUp = () => setIsDragging(false);
 
-  const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (dragDistance > 8) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
-    const clickX = (e.clientX - rect.left) * scaleX;
-    const clickY = (e.clientY - rect.top) * scaleY;
-
-    let clicked: Profile | null = null;
-    let minDist = 40;
-
-    creatives.forEach((c, index) => {
-      if (!c.latitude || !c.longitude) return;
-      const pos = getCreativePos(c, index, canvas.width, canvas.height);
-      const dist = Math.hypot(pos.x - clickX, pos.y - clickY);
-
-      // Check both node center and badge bounds
-      const inBadge = (
-        clickX >= pos.x + 4 &&
-        clickX <= pos.x + 130 &&
-        clickY >= pos.y - 20 &&
-        clickY <= pos.y + 14
-      );
-
-      if (dist < minDist || inBadge) {
-        minDist = dist;
-        clicked = c;
-      }
+  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.15 : 0.87;
+    setZoom((z) => {
+      const next = Math.min(4.5, Math.max(0.85, Number((z * factor).toFixed(2))));
+      if (next <= 1) setPan({ x: 0, y: 0 });
+      return next;
     });
+  };
 
-    if (clicked) {
-      setSelectedCreative(clicked);
-    }
+  const resetWorldView = () => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+  };
+
+  const focusOnPoint = (svgX: number, svgY: number, targetZoom = 2.2) => {
+    const el = svgContainerRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    // Map viewBox ratio inside container (preserveAspectRatio="xMidYMid meet")
+    const scaleBase = Math.min(rect.width / VIEW_WIDTH, rect.height / VIEW_HEIGHT);
+    const dx = (VIEW_WIDTH / 2 - svgX) * scaleBase * targetZoom;
+    const dy = (VIEW_HEIGHT / 2 - svgY) * scaleBase * targetZoom;
+    setZoom(targetZoom);
+    setPan({ x: dx, y: dy });
   };
 
   const resetToMe = () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const width = canvas.width;
-    const height = canvas.height;
-    const centerPanX = (width / 2) - ((myLng + 180) * (width / 360)) * zoom;
-    const centerPanY = (height / 2) - (((-1 * myLat) + 90) * (height / 180)) * zoom;
-    setPan({ x: centerPanX, y: centerPanY });
+    focusOnPoint(myGeo.x, myGeo.y, 2.0);
   };
 
-  // Render the candidate dossier content
+  const selectedIndex = selectedCreative
+    ? creatives.findIndex((c) => c.user_id === selectedCreative.user_id)
+    : -1;
+
+  const counterLabel =
+    creatives.length > 0
+      ? `${String(selectedIndex >= 0 ? selectedIndex + 1 : 0).padStart(2, '0')} / ${String(
+          creatives.length
+        ).padStart(2, '0')}`
+      : '00 / 00';
+
+  const hoveredPlot = hoveredCreativeId
+    ? plottedCreatives.find((p) => p.creative.user_id === hoveredCreativeId) || null
+    : null;
+
+  // Build gentle curved connection arc path between two SVG points
+  const buildArcPath = (x1: number, y1: number, x2: number, y2: number) => {
+    const mx = (x1 + x2) / 2;
+    const my = (y1 + y2) / 2;
+    const dist = Math.hypot(x2 - x1, y2 - y1);
+    const lift = Math.min(68, dist * 0.2);
+    return `M ${x1} ${y1} Q ${mx} ${my - lift} ${x2} ${y2}`;
+  };
+
+  // Render the candidate dossier content (100% preserved process & fields)
   const renderDossierCard = (creative: Profile) => {
-    const connStatus = existingConnections[creative.user_id] || (sentRequestIds.has(creative.user_id) ? 'pending' : null);
+    const connStatus =
+      existingConnections[creative.user_id] ||
+      (sentRequestIds.has(creative.user_id) ? 'pending' : null);
+
+    const displayCountry = resolveProfileCountryCoords(
+      creative.country,
+      creative.location,
+      creative.latitude,
+      creative.longitude
+    ).countryName;
+
+    const locationLine = creative.location
+      ? creative.location.toLowerCase().includes(displayCountry.toLowerCase())
+        ? creative.location
+        : `${creative.location}, ${displayCountry}`
+      : displayCountry;
 
     return (
       <div className="space-y-4">
@@ -395,7 +356,7 @@ export const HumanMap: React.FC<HumanMapProps> = ({ onOpenProfile }) => {
                 {creative.display_name}
               </h3>
               <p className="font-mono text-xs text-black/70">
-                {creative.location || 'Nomadic'} &middot; {creative.disciplines?.join(', ')}
+                {locationLine} &middot; {creative.disciplines?.join(', ')}
               </p>
             </div>
           </div>
@@ -440,7 +401,10 @@ export const HumanMap: React.FC<HumanMapProps> = ({ onOpenProfile }) => {
           </div>
           <div className="space-y-2">
             {((creative as any).match_reasons || []).map((reason: any, idx: number) => (
-              <div key={idx} className="border-b border-black/10 pb-1.5 last:border-b-0 last:pb-0">
+              <div
+                key={idx}
+                className="border-b border-black/10 pb-1.5 last:border-b-0 last:pb-0"
+              >
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-[9px] font-bold uppercase text-black">
                     ✓ {reason.category}
@@ -461,20 +425,24 @@ export const HumanMap: React.FC<HumanMapProps> = ({ onOpenProfile }) => {
 
         {/* Bio */}
         <p className="font-mono text-xs text-black leading-relaxed">
-          "{creative.bio || 'Independent practitioner operating on Windervale.'}"
+          &ldquo;{creative.bio || 'Independent practitioner operating on Windervale.'}&rdquo;
         </p>
 
         {/* Offerings & Seeking */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono">
           {creative.offerings && (
             <div className="p-2 border-[1.5px] border-black bg-[#fbf6f0]">
-              <span className="font-bold text-[9px] uppercase text-black block mb-0.5">CAN OFFER:</span>
+              <span className="font-bold text-[9px] uppercase text-black block mb-0.5">
+                CAN OFFER:
+              </span>
               <p className="font-mono text-xs text-black">{creative.offerings}</p>
             </div>
           )}
           {creative.collaboration_interests && (
             <div className="p-2 border-[1.5px] border-black bg-white">
-              <span className="font-bold text-[9px] uppercase text-black block mb-0.5">SEEKING:</span>
+              <span className="font-bold text-[9px] uppercase text-black block mb-0.5">
+                SEEKING:
+              </span>
               <p className="font-mono text-xs text-black">{creative.collaboration_interests}</p>
             </div>
           )}
@@ -531,98 +499,339 @@ export const HumanMap: React.FC<HumanMapProps> = ({ onOpenProfile }) => {
   };
 
   return (
-    <div className="relative w-full h-full flex-1 flex flex-col md:flex-row bg-white select-none overflow-hidden">
-      {/* LEFT / MAIN CARTOGRAPHY CANVAS COLUMN */}
-      <div className="relative flex-1 flex flex-col h-full overflow-hidden">
-        {/* Top Folio Header (Bold border, no shadow) */}
-        <div className="p-3 sm:p-4 bg-white border-b-[2.5px] border-black z-20 shrink-0">
-          <div className="flex items-center justify-between">
-            <div>
-              <span className="font-mono text-[9px] uppercase tracking-widest text-black font-bold">
-                CARTOGRAPHY &middot; ACTIVE DIRECTORY
+    <div className="relative w-full h-full flex-1 flex flex-col md:flex-row bg-[#f6f5f1] select-none overflow-hidden">
+      {/* LEFT / MAIN MINIMALIST WORLD MAP COLUMN */}
+      <div className="relative flex-1 flex flex-col h-full overflow-hidden p-2.5 sm:p-4 lg:p-5">
+        {/* Minimal Editorial Gallery Card matching the clean ink-outline reference */}
+        <div className="relative flex-1 flex flex-col bg-white border border-black/15 rounded-xl overflow-hidden shadow-[0_2px_18px_rgba(0,0,0,0.04)]">
+          {/* Minimal Top Header Strip (INDEPENDENT CREATIVE NETWORK  |  01 / 06) */}
+          <div className="px-4 sm:px-6 py-3 bg-[#f7f6f2] border-b border-black/10 flex items-center justify-between gap-3 z-20 shrink-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="font-sans text-[11px] sm:text-xs font-medium tracking-[0.14em] text-[#1a1a1a] uppercase truncate">
+                INDEPENDENT CREATIVE NETWORK
               </span>
-              <h1 className="font-fun font-bold text-xl sm:text-2xl text-black lowercase leading-none mt-0.5">
-                the human map
-              </h1>
+              {matchedCountriesCount > 0 && (
+                <span className="hidden sm:inline-block font-mono text-[10px] text-black/45 tracking-wider uppercase">
+                  &middot; {matchedCountriesCount}{' '}
+                  {matchedCountriesCount === 1 ? 'COUNTRY' : 'COUNTRIES'}
+                </span>
+              )}
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={resetToMe}
-                className="px-2.5 py-1 bg-black text-white font-mono text-[10px] font-bold uppercase border-[1.5px] border-black hover:bg-white hover:text-black cursor-pointer transition-colors"
-              >
-                Center on You
-              </button>
-              <div className="font-mono text-[10px] text-black font-bold bg-[#fbf6f0] border-[1.5px] border-black px-2.5 py-1">
-                {creatives.length} {creatives.length === 1 ? 'Craft Match' : 'Craft Matches'}
+
+            <div className="flex items-center gap-3 shrink-0">
+              <span className="hidden sm:inline-flex items-center gap-3 font-mono text-[10px] text-black/55">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-black inline-block" />
+                  <span>YOU ({formatShortCountryLabel(myGeo.countryName)})</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#722F37] inline-block" />
+                  <span>MATCHES</span>
+                </span>
+              </span>
+              <span className="font-mono text-xs text-black/55 tracking-widest font-medium">
+                {counterLabel}
+              </span>
+            </div>
+          </div>
+
+          {/* Empty State Overlay when no matches */}
+          {creatives.length === 0 && !loading && (
+            <div className="absolute inset-0 z-20 flex items-center justify-center p-6 pointer-events-none">
+              <div className="bg-white/95 backdrop-blur-xs border border-black/20 rounded-lg px-6 py-5 max-w-xs text-center space-y-1.5 pointer-events-auto shadow-sm">
+                <span className="font-mono text-[9px] text-black/50 font-bold tracking-widest uppercase block">
+                  {myGeo.countryName}
+                </span>
+                <h2 className="font-fun font-bold text-xl text-black lowercase">
+                  the map is quiet
+                </h2>
+                <p className="font-mono text-[11px] text-black/70 leading-relaxed">
+                  No other approved practitioners currently match your craft disciplines or active
+                  inquiries.
+                </p>
               </div>
             </div>
-          </div>
-        </div>
+          )}
 
-        {/* Empty State when no matches */}
-        {creatives.length === 0 && !loading && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center p-6 pointer-events-none">
-            <div className="bg-[#fbf6f0] border-[2.5px] border-black p-6 max-w-xs text-center space-y-2 pointer-events-auto">
-              <span className="font-mono text-[9px] text-black font-bold tracking-widest uppercase block">
-                CARTOGRAPHY
-              </span>
-              <h2 className="font-fun font-bold text-2xl text-black lowercase">
-                the map is quiet
-              </h2>
-              <p className="font-mono text-xs text-black/80 leading-relaxed">
-                You are at the center of the sector ({profile?.location || 'Base'}). No other approved practitioners currently match your craft disciplines or active inquiries.
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* Interactive Map Canvas (100% full height & width) */}
-        <div className="flex-1 w-full h-full relative cursor-grab active:cursor-grabbing bg-[#fcfaf7] overflow-hidden">
-          <canvas
-            ref={canvasRef}
+          {/* Pure White Minimalist Vector World Map Canvas */}
+          <div
+            ref={svgContainerRef}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
-            onClick={handleCanvasClick}
-            className="w-full h-full block touch-none"
-          />
+            onPointerLeave={handlePointerUp}
+            onWheel={handleWheel}
+            className="flex-1 w-full h-full relative bg-white overflow-hidden cursor-grab active:cursor-grabbing flex items-center justify-center"
+          >
+            <svg
+              viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
+              preserveAspectRatio="xMidYMid meet"
+              className="w-full h-full block touch-none"
+              style={{
+                transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+                transformOrigin: 'center center',
+                transition: isDragging ? 'none' : 'transform 180ms ease-out',
+              }}
+            >
+              {/* 1. Subtle Country Highlight Layer (only illuminates active hovered/selected country) */}
+              {activeCountryName &&
+                countryFeatures
+                  .filter((f: any) => matchesTopoCountry(f.name, activeCountryName))
+                  .map((f: any) => (
+                    <path
+                      key={`hl-${f.id}`}
+                      d={f.d}
+                      fill="rgba(114, 47, 55, 0.11)"
+                      stroke="rgba(114, 47, 55, 0.4)"
+                      strokeWidth={0.75 / zoom}
+                      strokeLinejoin="round"
+                    />
+                  ))}
 
-          {/* Map Zoom Controls (Bold border, no shadow) */}
-          <div className="absolute right-3 bottom-20 md:bottom-6 z-20 flex flex-col gap-1 font-mono text-xs">
-            <button
-              onClick={() => setZoom(z => Math.min(2.5, z + 0.2))}
-              aria-label="Zoom in"
-              className="w-8 h-8 bg-black text-white border-[2px] border-black flex items-center justify-center font-bold cursor-pointer hover:bg-white hover:text-black transition-colors"
+              {/* 2. Crisp Fine Black-Line Continents & Islands Outline (Zero clutter, matches reference) */}
+              <path
+                d={coastlinePath}
+                fill="none"
+                stroke="#1c1c1c"
+                strokeWidth={0.9 / zoom}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+
+              {/* 3. Delicate Curved Connection Arcs from YOUR Country to Matched Countries */}
+              <g pointerEvents="none">
+                {plottedCreatives.map(({ creative, x, y }) => {
+                  const isActive =
+                    selectedCreative?.user_id === creative.user_id ||
+                    hoveredCreativeId === creative.user_id;
+                  const arcD = buildArcPath(myGeo.x, myGeo.y, x, y);
+                  return (
+                    <path
+                      key={`arc-${creative.user_id}`}
+                      d={arcD}
+                      fill="none"
+                      stroke={isActive ? '#722F37' : 'rgba(26, 26, 26, 0.16)'}
+                      strokeWidth={(isActive ? 1.4 : 0.8) / zoom}
+                      strokeDasharray={isActive ? undefined : `${2.5 / zoom} ${3.5 / zoom}`}
+                      strokeLinecap="round"
+                    />
+                  );
+                })}
+              </g>
+
+              {/* 4. YOU Marker on YOUR Country */}
+              <g
+                data-map-interactive="true"
+                onClick={() => resetToMe()}
+                className="cursor-pointer"
+              >
+                {/* Soft pulsing halo */}
+                <circle
+                  cx={myGeo.x}
+                  cy={myGeo.y}
+                  r={9 / zoom}
+                  fill="none"
+                  stroke="#000000"
+                  strokeOpacity={0.22}
+                  strokeWidth={1 / zoom}
+                >
+                  <animate
+                    attributeName="r"
+                    values={`${6 / zoom};${12 / zoom};${6 / zoom}`}
+                    dur="2.8s"
+                    repeatCount="indefinite"
+                  />
+                  <animate
+                    attributeName="stroke-opacity"
+                    values="0.35;0.05;0.35"
+                    dur="2.8s"
+                    repeatCount="indefinite"
+                  />
+                </circle>
+                {/* Crisp solid black dot with clean white halo */}
+                <circle
+                  cx={myGeo.x}
+                  cy={myGeo.y}
+                  r={4.5 / zoom}
+                  fill="#000000"
+                  stroke="#ffffff"
+                  strokeWidth={1.6 / zoom}
+                />
+                {/* Minimal country label */}
+                <text
+                  x={myGeo.x}
+                  y={myGeo.y - 8 / zoom}
+                  textAnchor="middle"
+                  fill="#000000"
+                  stroke="#ffffff"
+                  strokeWidth={3 / zoom}
+                  paintOrder="stroke"
+                  style={{
+                    fontFamily: '"Space Mono", monospace',
+                    fontSize: `${8 / zoom}px`,
+                    fontWeight: 700,
+                    letterSpacing: '0.06em',
+                  }}
+                >
+                  YOU &middot; {formatShortCountryLabel(myGeo.countryName)}
+                </text>
+              </g>
+
+              {/* 5. Matched Creative Country Dots */}
+              {plottedCreatives.map(({ creative, shortCountry, x, y }) => {
+                const isSelected = selectedCreative?.user_id === creative.user_id;
+                const isHovered = hoveredCreativeId === creative.user_id;
+                const isActive = isSelected || isHovered;
+                const pct = (creative as any).match_percentage || 0;
+
+                return (
+                  <g
+                    key={`node-${creative.user_id}`}
+                    data-map-interactive="true"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (dragDistance > 8) return;
+                      setSelectedCreative(creative);
+                    }}
+                    onMouseEnter={() => setHoveredCreativeId(creative.user_id)}
+                    onMouseLeave={() => setHoveredCreativeId(null)}
+                    className="cursor-pointer"
+                  >
+                    {/* Invisible generous hit area for effortless clicking */}
+                    <circle cx={x} cy={y} r={14 / zoom} fill="transparent" />
+
+                    {/* Outer pulse ring for selected or hovered dot */}
+                    {isActive && (
+                      <circle
+                        cx={x}
+                        cy={y}
+                        r={10 / zoom}
+                        fill="rgba(114, 47, 55, 0.14)"
+                        stroke="#722F37"
+                        strokeWidth={1 / zoom}
+                      />
+                    )}
+
+                    {/* Subtle idle pulse ring */}
+                    {!isActive && (
+                      <circle
+                        cx={x}
+                        cy={y}
+                        r={7.5 / zoom}
+                        fill="none"
+                        stroke="#722F37"
+                        strokeOpacity={0.28}
+                        strokeWidth={0.85 / zoom}
+                      />
+                    )}
+
+                    {/* Core Dot (Wine-red accent with clean white outline) */}
+                    <circle
+                      cx={x}
+                      cy={y}
+                      r={(isActive ? 5.5 : 4.2) / zoom}
+                      fill={isSelected ? '#000000' : '#722F37'}
+                      stroke="#ffffff"
+                      strokeWidth={1.6 / zoom}
+                    />
+
+                    {/* Crisp minimal Country & Match % label right on the country */}
+                    <text
+                      x={x}
+                      y={y + 13 / zoom}
+                      textAnchor="middle"
+                      fill={isActive ? '#722F37' : '#1a1a1a'}
+                      stroke="#ffffff"
+                      strokeWidth={3 / zoom}
+                      paintOrder="stroke"
+                      style={{
+                        fontFamily: '"Space Mono", monospace',
+                        fontSize: `${(isActive ? 8.5 : 7.5) / zoom}px`,
+                        fontWeight: 700,
+                        letterSpacing: '0.04em',
+                      }}
+                    >
+                      {shortCountry} &middot; {pct}%
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+
+            {/* Minimal Hover Floating Tooltip (non-intrusive, editorial) */}
+            {hoveredPlot && (
+              <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-30 bg-black text-white px-3.5 py-1.5 rounded-full shadow-md flex items-center gap-2 font-mono text-[10px] tracking-wide whitespace-nowrap">
+                <span className="w-2 h-2 rounded-full bg-[#e8a2aa] inline-block" />
+                <span className="font-bold">{hoveredPlot.creative.display_name}</span>
+                <span className="text-white/50">&middot;</span>
+                <span className="uppercase">{hoveredPlot.countryName}</span>
+                <span className="text-white/50">&middot;</span>
+                <span>{(hoveredPlot.creative as any).match_percentage || 0}% MATCH</span>
+              </div>
+            )}
+
+            {/* Minimal Circular Black Controls at Bottom Center (matching the screenshot's circular button) */}
+            <div
+              data-map-interactive="true"
+              className="absolute bottom-16 md:bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2"
             >
-              +
-            </button>
-            <button
-              onClick={() => setZoom(z => Math.max(0.7, z - 0.2))}
-              aria-label="Zoom out"
-              className="w-8 h-8 bg-black text-white border-[2px] border-black flex items-center justify-center font-bold cursor-pointer hover:bg-white hover:text-black transition-colors"
-            >
-              -
-            </button>
+              <button
+                onClick={resetWorldView}
+                aria-label="Reset full world view"
+                title="Full World View"
+                className="w-9 h-9 rounded-full bg-[#111111] text-white hover:bg-[#722F37] flex items-center justify-center shadow-sm cursor-pointer transition-colors"
+              >
+                <RotateCcw className="w-4 h-4" />
+              </button>
+              <button
+                onClick={resetToMe}
+                aria-label="Center on your country"
+                title={`Center on ${myGeo.countryName}`}
+                className="w-9 h-9 rounded-full bg-[#111111] text-white hover:bg-[#722F37] flex items-center justify-center shadow-sm cursor-pointer transition-colors"
+              >
+                <Crosshair className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => setZoom((z) => Math.min(4.5, Number((z + 0.35).toFixed(2))))}
+                aria-label="Zoom in"
+                title="Zoom In"
+                className="w-9 h-9 rounded-full bg-[#111111] text-white hover:bg-[#722F37] flex items-center justify-center shadow-sm cursor-pointer transition-colors"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() =>
+                  setZoom((z) => {
+                    const next = Math.max(0.85, Number((z - 0.35).toFixed(2)));
+                    if (next <= 1) setPan({ x: 0, y: 0 });
+                    return next;
+                  })
+                }
+                aria-label="Zoom out"
+                title="Zoom Out"
+                className="w-9 h-9 rounded-full bg-[#111111] text-white hover:bg-[#722F37] flex items-center justify-center shadow-sm cursor-pointer transition-colors"
+              >
+                <Minus className="w-4 h-4" />
+              </button>
+            </div>
           </div>
         </div>
 
         {/* Mobile-Only Matched Peers Quick Strip (when dossier is closed on mobile) */}
         {!selectedCreative && creatives.length > 0 && (
-          <div className="md:hidden absolute left-3 right-3 bottom-3 z-20 flex gap-2 overflow-x-auto pb-1 scrollbar-none pointer-events-auto">
-            {creatives.map((c, idx) => (
+          <div className="md:hidden absolute left-4 right-4 bottom-4 z-20 flex gap-2 overflow-x-auto pb-1 scrollbar-none pointer-events-auto">
+            {plottedCreatives.map(({ creative, shortCountry }, idx) => (
               <button
-                key={c.user_id || idx}
-                onClick={() => setSelectedCreative(c)}
+                key={creative.user_id || idx}
+                onClick={() => setSelectedCreative(creative)}
                 className="shrink-0 px-3 py-2 bg-[#fbf6f0] hover:bg-white text-black border-[2px] border-black flex items-center gap-2 cursor-pointer transition-colors shadow-none"
               >
                 <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 bg-black text-white border border-black">
-                  {(c as any).match_percentage || 0}%
+                  {(creative as any).match_percentage || 0}%
                 </span>
-                <span className="font-fun font-bold text-xs">
-                  {c.display_name}
-                </span>
-                <span className="font-mono text-[9px] text-black/60 uppercase">
-                  &middot; {c.disciplines?.[0] || 'Craft'}
+                <span className="font-fun font-bold text-xs">{creative.display_name}</span>
+                <span className="font-mono text-[9px] text-[#722F37] font-bold uppercase">
+                  &middot; {shortCountry}
                 </span>
               </button>
             ))}
@@ -669,15 +878,21 @@ export const HumanMap: React.FC<HumanMapProps> = ({ onOpenProfile }) => {
             {creatives.length === 0 ? (
               <div className="p-6 text-center border-[2px] border-black bg-white space-y-2">
                 <p className="font-mono text-xs text-black/70">
-                  No other approved practitioners match your craft disciplines or active inquiries at this coordinate.
+                  No other approved practitioners match your craft disciplines or active inquiries
+                  at this coordinate.
                 </p>
               </div>
             ) : (
               <div className="space-y-2.5">
-                {creatives.map((c) => (
+                {plottedCreatives.map(({ creative: c, countryName, x, y }) => (
                   <div
                     key={c.user_id}
-                    onClick={() => setSelectedCreative(c)}
+                    onClick={() => {
+                      setSelectedCreative(c);
+                      focusOnPoint(x, y, 1.8);
+                    }}
+                    onMouseEnter={() => setHoveredCreativeId(c.user_id)}
+                    onMouseLeave={() => setHoveredCreativeId(null)}
                     className="p-3 bg-white border-[2px] border-black hover:bg-black/5 cursor-pointer transition-colors space-y-2"
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -688,7 +903,10 @@ export const HumanMap: React.FC<HumanMapProps> = ({ onOpenProfile }) => {
                             {c.display_name}
                           </h4>
                           <span className="font-mono text-[10px] text-black/60">
-                            {c.location || 'Nomadic'}
+                            {c.location &&
+                            !c.location.toLowerCase().includes(countryName.toLowerCase())
+                              ? `${c.location}, ${countryName}`
+                              : countryName}
                           </span>
                         </div>
                       </div>
@@ -718,7 +936,7 @@ export const HumanMap: React.FC<HumanMapProps> = ({ onOpenProfile }) => {
         )}
       </div>
 
-      {/* Friend Request Dispatch Modal */}
+      {/* Friend Request Dispatch Modal (100% preserved) */}
       {connectModalOpen && selectedCreative && (
         <div className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4">
           <div className="w-full max-w-sm bg-[#fbf6f0] border-[2.5px] border-black p-6 space-y-4">
@@ -739,7 +957,8 @@ export const HumanMap: React.FC<HumanMapProps> = ({ onOpenProfile }) => {
               connect with {selectedCreative.display_name}
             </h4>
             <p className="font-mono text-xs text-black/80 leading-relaxed">
-              Send a craft-aligned friend request ({profile?.disciplines?.[0] || 'Creative'} &times; {selectedCreative.disciplines?.[0] || 'Creative'}).
+              Send a craft-aligned friend request ({profile?.disciplines?.[0] || 'Creative'} &times;{' '}
+              {selectedCreative.disciplines?.[0] || 'Creative'}).
             </p>
 
             {connectError && (
@@ -753,9 +972,7 @@ export const HumanMap: React.FC<HumanMapProps> = ({ onOpenProfile }) => {
                 <span className="w-8 h-8 bg-black text-white border-[2px] border-black flex items-center justify-center mx-auto text-base font-bold">
                   ✓
                 </span>
-                <p className="font-fun font-bold text-base text-black">
-                  Friend Request Sent
-                </p>
+                <p className="font-fun font-bold text-base text-black">Friend Request Sent</p>
                 <p className="font-mono text-xs text-black/75">
                   Your invitation has been transmitted to {selectedCreative.display_name}.
                 </p>
@@ -769,8 +986,11 @@ export const HumanMap: React.FC<HumanMapProps> = ({ onOpenProfile }) => {
                   setConnectError(null);
                   try {
                     await api.sendConnection(selectedCreative.user_id, connectMessage.trim());
-                    setSentRequestIds(prev => new Set(prev).add(selectedCreative.user_id));
-                    setExistingConnections(prev => ({ ...prev, [selectedCreative.user_id]: 'pending' }));
+                    setSentRequestIds((prev) => new Set(prev).add(selectedCreative.user_id));
+                    setExistingConnections((prev) => ({
+                      ...prev,
+                      [selectedCreative.user_id]: 'pending',
+                    }));
                     setConnectSuccess(true);
                     setTimeout(() => {
                       setConnectSuccess(false);
@@ -816,7 +1036,7 @@ export const HumanMap: React.FC<HumanMapProps> = ({ onOpenProfile }) => {
         </div>
       )}
 
-      {/* Safety & Moderation Action Modal */}
+      {/* Safety & Moderation Action Modal (100% preserved) */}
       {safetyCreative && (
         <SafetyActionModal
           targetUserId={safetyCreative.user_id}
@@ -826,8 +1046,10 @@ export const HumanMap: React.FC<HumanMapProps> = ({ onOpenProfile }) => {
           onBlocked={() => {
             setSafetyCreative(null);
             setSelectedCreative(null);
-            // Refresh creatives to eliminate blocked practitioner from cartography
-            api.getCreatives().then(res => setCreatives(res.creatives || [])).catch(console.error);
+            api
+              .getCreatives()
+              .then((res) => setCreatives(res.creatives || []))
+              .catch(console.error);
           }}
         />
       )}

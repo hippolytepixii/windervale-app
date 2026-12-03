@@ -182,15 +182,95 @@ const CITY_COORDINATES: Record<string, { lat: number; lng: number }> = {
   melbourne: { lat: -37.8136, lng: 144.9631 },
 };
 
-function resolveCoordinates(cityName?: string): { lat: number; lng: number } {
-  if (!cityName) return { lat: 19.0760, lng: 72.8777 };
-  const cleaned = cityName.toLowerCase().trim();
-  for (const [k, v] of Object.entries(CITY_COORDINATES)) {
-    if (cleaned.includes(k) || k.includes(cleaned)) {
-      return v;
+const COUNTRY_COORDINATES: Record<string, { lat: number; lng: number }> = {
+  'united states': { lat: 39.8, lng: -98.5 },
+  'united states of america': { lat: 39.8, lng: -98.5 },
+  usa: { lat: 39.8, lng: -98.5 },
+  us: { lat: 39.8, lng: -98.5 },
+  canada: { lat: 56.1, lng: -106.3 },
+  mexico: { lat: 23.6, lng: -102.5 },
+  brazil: { lat: -14.2, lng: -51.9 },
+  argentina: { lat: -38.4, lng: -63.6 },
+  colombia: { lat: 4.6, lng: -74.1 },
+  chile: { lat: -35.7, lng: -71.5 },
+  peru: { lat: -9.2, lng: -75.0 },
+  'united kingdom': { lat: 54.3, lng: -2.5 },
+  uk: { lat: 54.3, lng: -2.5 },
+  england: { lat: 54.3, lng: -2.5 },
+  ireland: { lat: 53.4, lng: -8.2 },
+  france: { lat: 46.6, lng: 2.2 },
+  germany: { lat: 51.2, lng: 10.4 },
+  italy: { lat: 42.5, lng: 12.6 },
+  spain: { lat: 40.4, lng: -3.7 },
+  portugal: { lat: 39.4, lng: -8.2 },
+  netherlands: { lat: 52.1, lng: 5.3 },
+  belgium: { lat: 50.5, lng: 4.5 },
+  switzerland: { lat: 46.8, lng: 8.2 },
+  austria: { lat: 47.5, lng: 14.5 },
+  poland: { lat: 51.9, lng: 19.1 },
+  sweden: { lat: 60.1, lng: 18.6 },
+  norway: { lat: 60.5, lng: 8.5 },
+  denmark: { lat: 56.3, lng: 9.5 },
+  finland: { lat: 61.9, lng: 25.7 },
+  greece: { lat: 39.1, lng: 21.8 },
+  ukraine: { lat: 48.4, lng: 31.2 },
+  russia: { lat: 61.5, lng: 95.0 },
+  georgia: { lat: 42.3, lng: 43.4 },
+  turkey: { lat: 39.0, lng: 35.2 },
+  india: { lat: 22.5, lng: 79.0 },
+  pakistan: { lat: 30.4, lng: 69.3 },
+  bangladesh: { lat: 23.7, lng: 90.4 },
+  'sri lanka': { lat: 7.9, lng: 80.8 },
+  nepal: { lat: 28.4, lng: 84.1 },
+  china: { lat: 35.8, lng: 104.2 },
+  japan: { lat: 36.2, lng: 138.3 },
+  'south korea': { lat: 36.5, lng: 127.8 },
+  korea: { lat: 36.5, lng: 127.8 },
+  thailand: { lat: 15.9, lng: 100.9 },
+  vietnam: { lat: 14.1, lng: 108.3 },
+  malaysia: { lat: 4.2, lng: 101.9 },
+  singapore: { lat: 1.35, lng: 103.8 },
+  indonesia: { lat: -2.5, lng: 118.0 },
+  philippines: { lat: 12.9, lng: 121.8 },
+  uae: { lat: 24.0, lng: 54.3 },
+  'united arab emirates': { lat: 24.0, lng: 54.3 },
+  'saudi arabia': { lat: 23.9, lng: 45.1 },
+  lebanon: { lat: 33.9, lng: 35.9 },
+  egypt: { lat: 26.8, lng: 30.8 },
+  morocco: { lat: 31.8, lng: -7.1 },
+  nigeria: { lat: 9.1, lng: 8.7 },
+  kenya: { lat: -0.02, lng: 37.9 },
+  'south africa': { lat: -30.6, lng: 22.9 },
+  australia: { lat: -25.3, lng: 133.8 },
+  'new zealand': { lat: -41.5, lng: 172.5 },
+};
+
+function resolveCoordinates(cityName?: string, countryName?: string): { lat: number; lng: number } {
+  if (countryName) {
+    const cleanedCountry = countryName.toLowerCase().trim();
+    if (COUNTRY_COORDINATES[cleanedCountry]) {
+      return COUNTRY_COORDINATES[cleanedCountry];
+    }
+    for (const [k, v] of Object.entries(COUNTRY_COORDINATES)) {
+      if (k.length >= 4 && cleanedCountry.includes(k)) {
+        return v;
+      }
     }
   }
-  return { lat: 19.0760, lng: 72.8777 };
+  if (cityName) {
+    const cleaned = cityName.toLowerCase().trim();
+    for (const [k, v] of Object.entries(CITY_COORDINATES)) {
+      if (cleaned.includes(k) || k.includes(cleaned)) {
+        return v;
+      }
+    }
+    for (const [k, v] of Object.entries(COUNTRY_COORDINATES)) {
+      if (k.length >= 4 && cleaned.includes(k)) {
+        return v;
+      }
+    }
+  }
+  return { lat: 22.5, lng: 79.0 };
 }
 
 // -------------------------------------------------------------
@@ -290,7 +370,7 @@ app.post('/api/auth/register', authRateLimiter, (req: Request, res: Response) =>
 
   const resolvedCoords = (latitude && longitude)
     ? { lat: Number(latitude), lng: Number(longitude) }
-    : resolveCoordinates(location);
+    : resolveCoordinates(location, country);
 
   const insertProfile = db.prepare(`
     INSERT INTO profiles (
