@@ -2187,22 +2187,26 @@ export function ensureUserWorkspace(userId: string, userName?: string): string {
 }
 
 export function logWorkspaceActivity(
-  workspaceId: string,
-  projectId: string | null,
+  workspaceId: string | null,
+  projectId: string | string[] | null,
   userId: string,
   userName: string,
-  moduleKey: string,
-  actionType: string,
-  title: string,
+  moduleKeyOrAction: string,
+  actionTypeOrTitle: string,
+  title?: string,
   details?: string
 ): void {
   try {
+    const pid = Array.isArray(projectId) ? projectId[0] : projectId;
+    const resolvedModule = title !== undefined ? moduleKeyOrAction : 'WORKSPACE';
+    const resolvedAction = title !== undefined ? actionTypeOrTitle : moduleKeyOrAction;
+    const resolvedTitle = title !== undefined ? title : actionTypeOrTitle;
     const id = `act-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 6)}`;
     const now = new Date().toISOString();
     db.prepare(`
       INSERT INTO workspace_activities (id, workspace_id, project_id, user_id, user_name, module_key, action_type, title, details, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(id, workspaceId, projectId, userId, userName, moduleKey, actionType, title, details || null, now);
+    `).run(id, workspaceId || null, pid || null, userId, userName, resolvedModule, resolvedAction, resolvedTitle, details || null, now);
   } catch (err) {
     console.error('Error logging workspace activity:', err);
   }

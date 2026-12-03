@@ -2,6 +2,7 @@ import express, { Request, Response } from 'express';
 import cors from 'cors';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import crypto from 'crypto';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
@@ -21,6 +22,34 @@ import { authRateLimiter, pinRateLimiter, uploadRateLimiter, adminRateLimiter } 
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+function logActivity(
+  projectId: string | string[] | null,
+  moduleKey: string,
+  title: string,
+  details?: string,
+  userId?: string,
+  userName?: string
+) {
+  const pid = Array.isArray(projectId) ? projectId[0] : projectId;
+  let workspaceId = '';
+  if (pid) {
+    try {
+      const proj = db.prepare('SELECT workspace_id FROM projects WHERE id = ?').get(pid) as any;
+      if (proj?.workspace_id) workspaceId = proj.workspace_id;
+    } catch {}
+  }
+  logWorkspaceActivity(
+    workspaceId,
+    pid || null,
+    userId || 'system',
+    userName || 'System',
+    moduleKey,
+    moduleKey.toLowerCase(),
+    title,
+    details
+  );
+}
 
 initializeDatabase();
 
@@ -1623,8 +1652,7 @@ app.post('/api/projects', authenticate, (req: AuthRequest, res: Response) => {
   }
 
   if (!workspace_id) {
-    const ws = ensureUserWorkspace(userId, req.user!.name);
-    workspace_id = ws.id;
+    workspace_id = ensureUserWorkspace(userId, req.user!.name);
   }
 
   const projId = generateId('proj');
@@ -3491,7 +3519,8 @@ app.post('/api/projects/:projectId/workspace/agreements', authenticate, requireP
 });
 
 app.put('/api/projects/:projectId/workspace/agreements/:id', authenticate, requireProjectAccess('member'), (req: AuthRequest, res: Response) => {
-  const { title, terms, participants, status, effective_date, expiry_date, notes, rights_covered, ownership_terms, revenue_terms } = req.body;
+  const { title, terms, participants, status, effective_date, expiry_date, expiration_date, notes, rights_covered, ownership_terms, revenue_terms } = req.body;
+  const resolvedExpiry = expiry_date ?? expiration_date ?? null;
   db.prepare(`
     UPDATE agreements SET
       title = COALESCE(?, title),
@@ -3506,9 +3535,9 @@ app.put('/api/projects/:projectId/workspace/agreements/:id', authenticate, requi
       revenue_terms = COALESCE(?, revenue_terms)
     WHERE id = ? AND project_id = ?
   `).run(
-    title, terms, participants ? JSON.stringify(participants) : null,
-    status, effective_date, expiry_date, notes,
-    rights_covered, ownership_terms, revenue_terms,
+    title ?? null, terms ?? null, participants ? JSON.stringify(participants) : null,
+    status ?? null, effective_date ?? null, resolvedExpiry, notes ?? null,
+    rights_covered ?? null, ownership_terms ?? null, revenue_terms ?? null,
     req.params.id, req.params.projectId
   );
 

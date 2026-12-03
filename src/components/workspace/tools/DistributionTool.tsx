@@ -1246,7 +1246,9 @@ export const DistributionTool: React.FC<ToolProps> = ({
                       <div className="flex justify-between">
                         <span className="text-black/60">Licensing Permission:</span>
                         <span className="text-[#2D7A4C] font-bold">
-                          {selectedRight.permissions?.licensing !== false ? '✓ PERMITTED' : 'RESTRICTED'}
+                          {Array.isArray(selectedRight.permissions) && selectedRight.permissions.includes('license')
+                            ? '✓ PERMITTED'
+                            : 'RESTRICTED'}
                         </span>
                       </div>
                       {selectedRight.restrictions && (

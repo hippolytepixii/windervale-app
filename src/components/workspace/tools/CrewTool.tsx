@@ -132,8 +132,8 @@ export const CrewTool: React.FC<ToolProps> = ({
       await api.sendEmailInvitation(projectId, {
         email: emailInviteEmail.trim(),
         role: emailInviteRole,
-        project_role: emailInviteProjectRole,
-        message: emailInviteMessage
+        projectRole: emailInviteProjectRole,
+        contributionArea: emailInviteMessage
       });
       setEmailInviteEmail('');
       setEmailInviteMessage('');

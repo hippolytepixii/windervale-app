@@ -176,7 +176,7 @@ export const CaptureTool: React.FC<ToolProps> = ({
   const handleConvert = async (captureId: string, targetType: 'task' | 'asset' | 'milestone' | 'note') => {
     setConvertingId(captureId);
     try {
-      await api.convertCapture(projectId, captureId, { target_type: targetType });
+      await api.convertCapture(projectId, captureId, targetType);
       loadCaptures();
     } catch (err) {
       console.error(err);
