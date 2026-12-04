@@ -1203,7 +1203,7 @@ export const api = {
   },
 
   async getApplications(status: string = 'all', search: string = ''): Promise<{ applications: any[] }> {
-    const adminKey = sessionStorage.getItem('windervale_admin_key') || 'windervale-curation-desk-2026';
+    const adminKey = sessionStorage.getItem('windervale_admin_key') || '';
     const params = new URLSearchParams();
     if (status) params.append('status', status);
     if (search) params.append('search', search);
@@ -1218,7 +1218,7 @@ export const api = {
   },
 
   async getAdminStats(): Promise<{ stats: { total_applications: number; pending: number; approved: number; rejected: number; total_projects: number } }> {
-    const adminKey = sessionStorage.getItem('windervale_admin_key') || 'windervale-curation-desk-2026';
+    const adminKey = sessionStorage.getItem('windervale_admin_key') || '';
     const res = await fetch(`${API_BASE}/admin/stats`, {
       headers: {
         'Content-Type': 'application/json',
@@ -1229,7 +1229,7 @@ export const api = {
   },
 
   async exportApplicationsCsv(): Promise<Blob> {
-    const adminKey = sessionStorage.getItem('windervale_admin_key') || 'windervale-curation-desk-2026';
+    const adminKey = sessionStorage.getItem('windervale_admin_key') || '';
     const res = await fetch(`${API_BASE}/admin/export`, {
       headers: {
         'x-admin-key': adminKey,
@@ -1242,7 +1242,7 @@ export const api = {
   },
 
   async getPendingUsers(): Promise<{ pending: Profile[] }> {
-    const adminKey = sessionStorage.getItem('windervale_admin_key') || 'windervale-curation-desk-2026';
+    const adminKey = sessionStorage.getItem('windervale_admin_key') || '';
     const res = await fetch(`${API_BASE}/admin/pending-users`, {
       headers: {
         'Content-Type': 'application/json',
@@ -1253,7 +1253,7 @@ export const api = {
   },
 
   async approveUser(userId: string): Promise<{ success: boolean; message: string }> {
-    const adminKey = sessionStorage.getItem('windervale_admin_key') || 'windervale-curation-desk-2026';
+    const adminKey = sessionStorage.getItem('windervale_admin_key') || '';
     const res = await fetch(`${API_BASE}/admin/approve-user`, {
       method: 'POST',
       headers: {
@@ -1266,7 +1266,7 @@ export const api = {
   },
 
   async verifyAdminEmail(userId: string, verified: boolean = true): Promise<{ success: boolean; email_verified: number }> {
-    const adminKey = sessionStorage.getItem('windervale_admin_key') || 'windervale-curation-desk-2026';
+    const adminKey = sessionStorage.getItem('windervale_admin_key') || '';
     const res = await fetch(`${API_BASE}/admin/verify-email`, {
       method: 'POST',
       headers: {
@@ -1279,7 +1279,7 @@ export const api = {
   },
 
   async rejectUser(userId: string, reason?: string): Promise<{ success: boolean; message: string }> {
-    const adminKey = sessionStorage.getItem('windervale_admin_key') || 'windervale-curation-desk-2026';
+    const adminKey = sessionStorage.getItem('windervale_admin_key') || '';
     const res = await fetch(`${API_BASE}/admin/reject-user`, {
       method: 'POST',
       headers: {

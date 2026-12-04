@@ -927,7 +927,7 @@ app.get('/api/profile/:id', (req: Request, res: Response) => {
 // ADMIN CURATION & APPROVALS
 // -------------------------------------------------------------
 
-const WINDERVALE_ADMIN_KEY = process.env.WINDERVALE_ADMIN_KEY || 'windervale-curation-desk-2026';
+const WINDERVALE_ADMIN_KEY = process.env.WINDERVALE_ADMIN_KEY || process.env.ADMIN_KEY || 'windervale-curation-desk-2026';
 
 if (process.env.NODE_ENV === 'production' && (!process.env.WINDERVALE_ADMIN_KEY || process.env.WINDERVALE_ADMIN_KEY === 'windervale-curation-desk-2026')) {
   console.warn('[SECURITY WARNING] Running in production with default WINDERVALE_ADMIN_KEY. Configure WINDERVALE_ADMIN_KEY in environment variables.');
@@ -4870,7 +4870,7 @@ function calculateCompatibility(userProfile: any, targetProfile: any): {
 // ADMINISTRATIVE CURATION DESK & APPLICATION MANAGEMENT
 // -------------------------------------------------------------
 
-const ADMIN_PASSKEY = process.env.ADMIN_KEY || 'windervale-curation-desk-2026';
+const ADMIN_PASSKEY = WINDERVALE_ADMIN_KEY;
 
 function requireAdmin(req: Request, res: Response, next: () => void) {
   const key = req.headers['x-admin-key'] || req.body?.adminKey || req.query?.adminKey;
