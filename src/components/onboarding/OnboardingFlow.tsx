@@ -60,37 +60,48 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
   const [existingAccountNotice, setExistingAccountNotice] = useState<{ name: string; status: string } | null>(null);
   const [checkingEmail, setCheckingEmail] = useState(false);
 
+  // Restore saved monograph draft so applicants never lose their work
+  const savedDraft = (() => {
+    try {
+      const raw = sessionStorage.getItem('windervale_admission_draft');
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  })();
+
   // Step 1: Identity (All Mandatory)
-  const [name, setName] = useState('');
-  const [username, setUsername] = useState('');
+  const [name, setName] = useState<string>(savedDraft.name || '');
+  const [username, setUsername] = useState<string>(savedDraft.username || '');
   const [usernameStatus, setUsernameStatus] = useState<'idle' | 'checking' | 'available' | 'taken' | 'invalid'>('idle');
   const [usernameMessage, setUsernameMessage] = useState<string | null>(null);
   const usernameTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState<string>(savedDraft.email || '');
   const [password, setPassword] = useState('');
-  const [location, setLocation] = useState('');
-  const [country, setCountry] = useState('');
+  const [location, setLocation] = useState<string>(savedDraft.location || '');
+  const [country, setCountry] = useState<string>(savedDraft.country || '');
 
   // Step 2: Portrait & ID (All Mandatory)
   const [avatarBase64, setAvatarBase64] = useState<string | null>(null);
+  const [avatarFileName, setAvatarFileName] = useState<string>('portrait.jpg');
   const [avatarPublic, setAvatarPublic] = useState(true);
-  const [idType, setIdType] = useState('passport');
+  const [idType, setIdType] = useState<string>(savedDraft.idType || 'passport');
   const [idBase64, setIdBase64] = useState<string | null>(null);
   const [idFileName, setIdFileName] = useState<string | null>(null);
 
   // Step 3: Practice & Portfolio (All Mandatory)
-  const [selectedDisciplines, setSelectedDisciplines] = useState<string[]>([]);
-  const [selectedMediums, setSelectedMediums] = useState<string[]>([]);
+  const [selectedDisciplines, setSelectedDisciplines] = useState<string[]>(savedDraft.selectedDisciplines || []);
+  const [selectedMediums, setSelectedMediums] = useState<string[]>(savedDraft.selectedMediums || []);
   const [showOtherDiscipline, setShowOtherDiscipline] = useState(false);
   const [customDisciplineInput, setCustomDisciplineInput] = useState('');
   const [showOtherMedium, setShowOtherMedium] = useState(false);
   const [customMediumInput, setCustomMediumInput] = useState('');
-  const [portfolioLink, setPortfolioLink] = useState('');
-  const [bio, setBio] = useState('');
+  const [portfolioLink, setPortfolioLink] = useState<string>(savedDraft.portfolioLink || '');
+  const [bio, setBio] = useState<string>(savedDraft.bio || '');
 
   // Step 4: What Can You Offer & What Do You Want? (All Mandatory)
-  const [whatCanYouOffer, setWhatCanYouOffer] = useState('');
-  const [whatDoYouWant, setWhatDoYouWant] = useState('');
+  const [whatCanYouOffer, setWhatCanYouOffer] = useState<string>(savedDraft.whatCanYouOffer || '');
+  const [whatDoYouWant, setWhatDoYouWant] = useState<string>(savedDraft.whatDoYouWant || '');
 
   // Step 5: Covenants (All Mandatory)
   const [acceptTerms, setAcceptTerms] = useState(false);
@@ -175,25 +186,111 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
     }).catch(err => console.error(err));
   }, []);
 
-  const handleAvatarFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      setAvatarBase64(reader.result as string);
-    };
-    reader.readAsDataURL(file);
+  // Auto-save monograph text draft to sessionStorage so work is never lost
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(
+        'windervale_admission_draft',
+        JSON.stringify({
+          name,
+          username,
+          email,
+          location,
+          country,
+          idType,
+          selectedDisciplines,
+          selectedMediums,
+          portfolioLink,
+          bio,
+          whatCanYouOffer,
+          whatDoYouWant,
+        })
+      );
+    } catch {}
+  }, [name, username, email, location, country, idType, selectedDisciplines, selectedMediums, portfolioLink, bio, whatCanYouOffer, whatDoYouWant]);
+
+  // Normalize & compress large image files client-side into clean JPEG so large phone/DSLR photos upload reliably
+  const readNormalizedImage = (file: File, maxDimension = 1400): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Could not read file'));
+      reader.onload = () => {
+        const dataUrl = reader.result as string;
+        if (!file.type.startsWith('image/')) {
+          resolve(dataUrl);
+          return;
+        }
+        const img = new Image();
+        img.onload = () => {
+          try {
+            let { width, height } = img;
+            if (width > maxDimension || height > maxDimension) {
+              if (width >= height) {
+                height = Math.round((height * maxDimension) / width);
+                width = maxDimension;
+              } else {
+                width = Math.round((width * maxDimension) / height);
+                height = maxDimension;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+              resolve(dataUrl);
+              return;
+            }
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, width, height);
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL('image/jpeg', 0.86));
+          } catch {
+            resolve(dataUrl);
+          }
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+      };
+      reader.readAsDataURL(file);
+    });
   };
 
-  const handleIdFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAvatarFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setError(null);
+    setAvatarFileName(file.name.replace(/\.[^.]+$/, '.jpg'));
+    try {
+      const normalized = await readNormalizedImage(file, 1200);
+      setAvatarBase64(normalized);
+    } catch {
+      setError('Could not read your portrait photo. Please try a JPG or PNG image.');
+    }
+  };
+
+  const handleIdFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError(null);
     setIdFileName(file.name);
-    const reader = new FileReader();
-    reader.onload = () => {
-      setIdBase64(reader.result as string);
-    };
-    reader.readAsDataURL(file);
+    if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+      if (file.size > 15 * 1024 * 1024) {
+        setError('PDF document is larger than 15 MB. Please upload a smaller PDF or photo.');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => setIdBase64(reader.result as string);
+      reader.readAsDataURL(file);
+      return;
+    }
+    try {
+      const normalized = await readNormalizedImage(file, 1600);
+      setIdBase64(normalized);
+      setIdFileName(file.name.replace(/\.[^.]+$/, '.jpg'));
+    } catch {
+      setError('Could not read your ID file. Please upload a JPG, PNG, WEBP, or PDF.');
+    }
   };
 
   const toggleDiscipline = (d: string) => {
@@ -403,19 +500,21 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
 
       if (avatarBase64) {
         try {
-          const upRes = await api.uploadFile(avatarBase64, 'portrait.png');
+          const upRes = await api.uploadFile(avatarBase64, avatarFileName || 'portrait.jpg');
           uploadedAvatarUrl = upRes.url;
-        } catch (uErr) {
+        } catch (uErr: any) {
           console.error('Avatar upload failed', uErr);
+          throw new Error(`Portrait upload failed: ${uErr?.message || 'Please re-upload a JPG or PNG portrait photo.'}`);
         }
       }
 
       if (idBase64) {
         try {
-          const upIdRes = await api.uploadFile(idBase64, idFileName || 'gov_id.png');
+          const upIdRes = await api.uploadFile(idBase64, idFileName || 'gov_id.jpg');
           uploadedIdUrl = upIdRes.url;
-        } catch (idErr) {
+        } catch (idErr: any) {
           console.error('ID upload failed', idErr);
+          throw new Error(`ID document upload failed: ${idErr?.message || 'Please re-upload a JPG, PNG, or PDF ID document.'}`);
         }
       }
 
@@ -447,8 +546,6 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
         avatar_public: avatarPublic ? 1 : 0,
         id_document_url: uploadedIdUrl,
         id_document_type: idType,
-        latitude: 19.0760,
-        longitude: 72.8777,
         acceptances: {
           terms: true,
           termsVersion: '1.0',
@@ -459,13 +556,14 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
         },
       });
 
+      sessionStorage.removeItem('windervale_admission_draft');
       localStorage.setItem('windervale_last_email', email.trim().toLowerCase());
       localStorage.setItem('windervale_entered', 'true');
       sessionStorage.setItem('windervale_entered', 'true');
 
       onComplete();
     } catch (err: any) {
-      setError(err.message || 'Registration failed');
+      setError(err.message || 'Registration failed. Your form entries are preserved - please check the error and try transmitting again.');
     } finally {
       setLoading(false);
     }
@@ -636,8 +734,8 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
         )}
 
         {error && (
-          <div className="mb-4 p-3 bg-black text-white font-mono text-xs flex items-center gap-2 border-[2px] border-black">
-            <AlertCircle className="w-4 h-4 text-[#000000] shrink-0" />
+          <div className="mb-4 p-3.5 bg-[#722F37] text-white font-mono text-xs flex items-center gap-2.5 border-[2px] border-black shadow-[2px_2px_0px_#000]">
+            <AlertCircle className="w-4 h-4 text-white shrink-0" />
             <span>{error}</span>
           </div>
         )}

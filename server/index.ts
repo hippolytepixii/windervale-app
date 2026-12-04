@@ -132,6 +132,15 @@ function isValidFileHeader(buffer: Buffer, ext: string): boolean {
   return false;
 }
 
+function detectAllowedFormatFromMagic(buffer: Buffer): string | null {
+  if (!buffer || buffer.length < 4) return null;
+  if (buffer.length >= 8 && buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4E && buffer[3] === 0x47) return 'png';
+  if (buffer.length >= 3 && buffer[0] === 0xFF && buffer[1] === 0xD8 && buffer[2] === 0xFF) return 'jpg';
+  if (buffer.length >= 12 && buffer.toString('utf8', 0, 4) === 'RIFF' && buffer.toString('utf8', 8, 12) === 'WEBP') return 'webp';
+  if (buffer.toString('utf8', 0, 4) === '%PDF') return 'pdf';
+  return null;
+}
+
 app.post('/api/upload', uploadRateLimiter, (req: Request, res: Response) => {
   try {
     const { file, filename } = req.body;
@@ -140,9 +149,9 @@ app.post('/api/upload', uploadRateLimiter, (req: Request, res: Response) => {
     }
 
     let buffer: Buffer;
-    let ext = 'png';
+    let ext: string | null = null;
 
-    const matches = file.match(/^data:([A-Za-z0-9-+\/]+);base64,(.+)$/);
+    const matches = file.match(/^data:([^;]+);base64,(.+)$/i);
     if (matches && matches.length === 3) {
       const mime = matches[1].toLowerCase();
       buffer = Buffer.from(matches[2], 'base64');
@@ -150,9 +159,6 @@ app.post('/api/upload', uploadRateLimiter, (req: Request, res: Response) => {
       else if (mime.includes('png')) ext = 'png';
       else if (mime.includes('webp')) ext = 'webp';
       else if (mime.includes('pdf')) ext = 'pdf';
-      else {
-        return res.status(400).json({ error: 'Unsupported file MIME type. Only JPG, PNG, WEBP, and PDF documents are allowed.' });
-      }
     } else {
       buffer = Buffer.from(file, 'base64');
       if (filename && typeof filename === 'string' && filename.includes('.')) {
@@ -162,11 +168,16 @@ app.post('/api/upload', uploadRateLimiter, (req: Request, res: Response) => {
         }
         if (ALLOWED_UPLOAD_EXTENSIONS.has(rawExt)) {
           ext = rawExt === 'jpeg' ? 'jpg' : rawExt;
-        } else {
-          return res.status(400).json({ error: 'Invalid file extension. Only JPG, PNG, WEBP, and PDF files are permitted.' });
         }
       }
     }
+
+    // Detect authentic format directly from magic bytes (prevents false rejections when filename extension differs)
+    const detectedFormat = detectAllowedFormatFromMagic(buffer);
+    if (!detectedFormat) {
+      return res.status(400).json({ error: 'Unsupported file format. Please upload a valid JPG, PNG, WEBP image, or PDF document.' });
+    }
+    ext = detectedFormat;
 
     // Verify buffer header magic bytes against specified extension
     if (!isValidFileHeader(buffer, ext)) {

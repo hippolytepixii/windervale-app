@@ -54,17 +54,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const login = async (email: string, pass: string) => {
-    setIsLoading(true);
-    try {
-      const data = await api.login(email, pass);
-      localStorage.setItem('windervale_token', data.token);
-      setToken(data.token);
-      setUser(data.user);
-      setProfile(data.profile);
-      setLegalAcceptances(data.legal_acceptances || []);
-    } finally {
-      setIsLoading(false);
-    }
+    const data = await api.login(email, pass);
+    localStorage.setItem('windervale_token', data.token);
+    setToken(data.token);
+    setUser(data.user);
+    setProfile(data.profile);
+    setLegalAcceptances(data.legal_acceptances || []);
   };
 
   const oauthLogin = async (provider: 'google' | 'apple', authData: { email: string; name?: string; avatar_url?: string }): Promise<{ isNewUser: boolean; email?: string; name?: string; message?: string }> => {
@@ -88,21 +83,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const register = async (data: any) => {
-    setIsLoading(true);
-    try {
-      const res = await api.register(data);
-      localStorage.setItem('windervale_token', res.token);
-      setToken(res.token);
-      setUser(res.user);
-      setProfile(res.profile);
-      setLegalAcceptances([
-        { id: 'acc-terms', user_id: res.user.id, doc_type: 'terms', doc_version: '1.0', accepted_at: new Date().toISOString(), status: 'accepted' },
-        { id: 'acc-priv', user_id: res.user.id, doc_type: 'privacy', doc_version: '1.0', accepted_at: new Date().toISOString(), status: 'accepted' },
-        { id: 'acc-guide', user_id: res.user.id, doc_type: 'guidelines', doc_version: '1.0', accepted_at: new Date().toISOString(), status: 'accepted' },
-      ]);
-    } finally {
-      setIsLoading(false);
-    }
+    const res = await api.register(data);
+    localStorage.setItem('windervale_token', res.token);
+    setToken(res.token);
+    setUser(res.user);
+    setProfile(res.profile);
+    setLegalAcceptances([
+      { id: 'acc-terms', user_id: res.user.id, doc_type: 'terms', doc_version: '1.0', accepted_at: new Date().toISOString(), status: 'accepted' },
+      { id: 'acc-priv', user_id: res.user.id, doc_type: 'privacy', doc_version: '1.0', accepted_at: new Date().toISOString(), status: 'accepted' },
+      { id: 'acc-guide', user_id: res.user.id, doc_type: 'guidelines', doc_version: '1.0', accepted_at: new Date().toISOString(), status: 'accepted' },
+    ]);
   };
 
   const logout = () => {
