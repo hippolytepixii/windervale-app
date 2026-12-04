@@ -20,6 +20,13 @@ import {
 } from './db.js';
 import { authenticate, optionalAuthenticate, requireProjectAccess, requireWorkspaceAccess, roleHierarchy, JWT_SECRET, AuthRequest } from './authMiddleware.js';
 import { authRateLimiter, pinRateLimiter, uploadRateLimiter, adminRateLimiter } from './rateLimiter.js';
+import {
+  isCloudSyncEnabled,
+  scheduleDatabaseCloudSync,
+  flushDatabaseCloudSync,
+  uploadFileToCloud,
+  fetchUploadFromCloud
+} from './cloudSync.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -86,6 +93,26 @@ app.use(cors({
 app.use(express.json({ limit: '25mb' }));
 app.use(express.urlencoded({ extended: true, limit: '25mb' }));
 
+// Automatic real-time cloud DB sync after any successful write API call (for $0/mo Render Free persistence)
+app.use((req: Request, res: Response, next) => {
+  if (
+    isCloudSyncEnabled() &&
+    req.path.startsWith('/api/') &&
+    req.path !== '/api/upload' &&
+    ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)
+  ) {
+    res.on('finish', () => {
+      if (res.statusCode >= 200 && res.statusCode < 400) {
+        const isCritical =
+          req.path.startsWith('/api/auth/register') ||
+          req.path.startsWith('/api/admin/');
+        scheduleDatabaseCloudSync(isCritical);
+      }
+    });
+  }
+  next();
+});
+
 // Dedicated uploads folder for profile pictures, verification IDs & studio files
 const repoUploadsDir = path.resolve(__dirname, 'uploads');
 const uploadsDir = PERSISTENT_DATA_DIR
@@ -107,6 +134,30 @@ app.use('/uploads', express.static(uploadsDir, uploadStaticOptions));
 if (uploadsDir !== repoUploadsDir && fs.existsSync(repoUploadsDir)) {
   app.use('/uploads', express.static(repoUploadsDir, uploadStaticOptions));
 }
+// Cloud fallback for uploaded portraits/IDs/files after Render Free restarts
+app.get('/uploads/:filename', async (req: Request, res: Response, next) => {
+  if (!isCloudSyncEnabled()) return next();
+  const safeName = path.basename(String(req.params.filename || ''));
+  if (!safeName || safeName.includes('..')) return next();
+  try {
+    const buf = await fetchUploadFromCloud(safeName);
+    if (!buf) return next();
+    const cachePath = path.join(uploadsDir, safeName);
+    try {
+      fs.writeFileSync(cachePath, buf);
+    } catch {}
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+    const ext = path.extname(safeName).toLowerCase();
+    if (ext === '.jpg' || ext === '.jpeg') res.setHeader('Content-Type', 'image/jpeg');
+    else if (ext === '.png') res.setHeader('Content-Type', 'image/png');
+    else if (ext === '.webp') res.setHeader('Content-Type', 'image/webp');
+    else if (ext === '.pdf') res.setHeader('Content-Type', 'application/pdf');
+    return res.send(buf);
+  } catch {
+    return next();
+  }
+});
 
 // Helper for unique IDs
 function generateId(prefix: string) {
@@ -149,7 +200,7 @@ function detectAllowedFormatFromMagic(buffer: Buffer): string | null {
   return null;
 }
 
-app.post('/api/upload', uploadRateLimiter, (req: Request, res: Response) => {
+app.post('/api/upload', uploadRateLimiter, async (req: Request, res: Response) => {
   try {
     const { file, filename } = req.body;
     if (!file || typeof file !== 'string') {
@@ -195,6 +246,11 @@ app.post('/api/upload', uploadRateLimiter, (req: Request, res: Response) => {
     const uniqueName = `doc-${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${ext}`;
     const targetPath = path.join(uploadsDir, uniqueName);
     fs.writeFileSync(targetPath, buffer);
+
+    // Persist uploaded file to private cloud storage if configured
+    if (isCloudSyncEnabled()) {
+      await uploadFileToCloud(uniqueName, buffer);
+    }
 
     const publicUrl = `/uploads/${uniqueName}`;
     return res.json({ url: publicUrl, filename: uniqueName });
@@ -5284,7 +5340,25 @@ if (distDir) {
 }
 
 const listenPort = Number(process.env.PORT) || 3001;
-app.listen(listenPort, '0.0.0.0', () => {
+const server = app.listen(listenPort, '0.0.0.0', () => {
   console.log(`[WINDERVALE API] Creative Operating Environment Server running on 0.0.0.0:${listenPort}`);
+  if (isCloudSyncEnabled()) {
+    console.log('[WINDERVALE CLOUD SYNC] Real-time private GitHub cloud persistence ACTIVE ($0/mo permanent storage).');
+  }
 });
+
+// Flush pending DB snapshot cleanly if Render spins down or restarts container
+const handleShutdown = async (signal: string) => {
+  console.log(`[WINDERVALE] Received ${signal} - flushing cloud persistence...`);
+  try {
+    if (isCloudSyncEnabled()) {
+      await flushDatabaseCloudSync();
+    }
+  } catch {}
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 5000).unref();
+};
+
+process.on('SIGTERM', () => void handleShutdown('SIGTERM'));
+process.on('SIGINT', () => void handleShutdown('SIGINT'));
 
