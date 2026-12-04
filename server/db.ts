@@ -13,8 +13,37 @@ const isTestRun =
   process.env.TEST_DB === 'true' ||
   process.argv.some(arg => arg.includes('test.ts') || arg.includes('test.js'));
 
+// Auto-detect Render Persistent Disk (/var/data) or explicit RENDER_DISK_PATH / DATA_DIR
+function resolvePersistentDataDir(): string | null {
+  if (isTestRun) return null;
+  const envDir = (process.env.RENDER_DISK_PATH || process.env.DATA_DIR || '').trim();
+  if (envDir) {
+    try {
+      if (!fs.existsSync(envDir)) fs.mkdirSync(envDir, { recursive: true });
+      return path.resolve(envDir);
+    } catch {}
+  }
+  if (process.platform !== 'win32' && fs.existsSync('/var/data')) {
+    return '/var/data';
+  }
+  return null;
+}
+
+export const PERSISTENT_DATA_DIR = resolvePersistentDataDir();
+
 const dbFile = isTestRun ? 'windervale_test.db' : 'windervale.db';
-const dbPath = path.resolve(__dirname, '..', dbFile);
+export const dbPath = PERSISTENT_DATA_DIR
+  ? path.join(PERSISTENT_DATA_DIR, dbFile)
+  : path.resolve(__dirname, '..', dbFile);
+
+if (!isTestRun) {
+  console.log(
+    PERSISTENT_DATA_DIR
+      ? `[WINDERVALE STORAGE] Persistent Disk ACTIVE at ${PERSISTENT_DATA_DIR} (DB: ${dbPath})`
+      : `[WINDERVALE STORAGE] Using local directory (DB: ${dbPath})`
+  );
+}
+
 export const db = new Database(dbPath);
 
 // Enable foreign keys and WAL mode for high performance & reliability
@@ -1316,7 +1345,10 @@ function seedData() {
   restoreRegisteredUsers();
 }
 
-const BACKUP_FILE = path.resolve(__dirname, 'registered_users_backup.json');
+const REPO_BACKUP_FILE = path.resolve(__dirname, 'registered_users_backup.json');
+const BACKUP_FILE = PERSISTENT_DATA_DIR
+  ? path.join(PERSISTENT_DATA_DIR, 'registered_users_backup.json')
+  : REPO_BACKUP_FILE;
 
 export function backupRegisteredUsers() {
   try {
@@ -1331,8 +1363,11 @@ export function backupRegisteredUsers() {
 
 export function restoreRegisteredUsers() {
   try {
-    if (!fs.existsSync(BACKUP_FILE)) return;
-    const raw = fs.readFileSync(BACKUP_FILE, 'utf8');
+    const sourceFile = fs.existsSync(BACKUP_FILE)
+      ? BACKUP_FILE
+      : (fs.existsSync(REPO_BACKUP_FILE) ? REPO_BACKUP_FILE : null);
+    if (!sourceFile) return;
+    const raw = fs.readFileSync(sourceFile, 'utf8');
     const data = JSON.parse(raw);
     if (!data.users || !Array.isArray(data.users)) return;
 
@@ -1418,7 +1453,9 @@ export function isTokenRevoked(token: string): boolean {
 // ENTERPRISE DATABASE BACKUP & RESTORATION (ALL WORKSPACES & MODULES)
 // -------------------------------------------------------------
 
-const BACKUP_DIR = path.resolve(__dirname, 'backups');
+const BACKUP_DIR = PERSISTENT_DATA_DIR
+  ? path.join(PERSISTENT_DATA_DIR, 'backups')
+  : path.resolve(__dirname, 'backups');
 if (!fs.existsSync(BACKUP_DIR)) {
   fs.mkdirSync(BACKUP_DIR, { recursive: true });
 }

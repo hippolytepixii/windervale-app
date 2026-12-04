@@ -8,6 +8,7 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import {
   db,
+  PERSISTENT_DATA_DIR,
   initializeDatabase,
   ensureUserWorkspace,
   logWorkspaceActivity,
@@ -85,20 +86,27 @@ app.use(cors({
 app.use(express.json({ limit: '25mb' }));
 app.use(express.urlencoded({ extended: true, limit: '25mb' }));
 
-// Dedicated uploads folder for profile pictures & verification IDs
-const uploadsDir = path.resolve(__dirname, 'uploads');
+// Dedicated uploads folder for profile pictures, verification IDs & studio files
+const repoUploadsDir = path.resolve(__dirname, 'uploads');
+const uploadsDir = PERSISTENT_DATA_DIR
+  ? path.join(PERSISTENT_DATA_DIR, 'uploads')
+  : repoUploadsDir;
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
 }
-app.use('/uploads', express.static(uploadsDir, {
-  setHeaders: (res, filePath) => {
+const uploadStaticOptions = {
+  setHeaders: (res: Response, filePath: string) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
     if (filePath.endsWith('.pdf')) {
       res.setHeader('Content-Type', 'application/pdf');
     }
   }
-}));
+};
+app.use('/uploads', express.static(uploadsDir, uploadStaticOptions));
+if (uploadsDir !== repoUploadsDir && fs.existsSync(repoUploadsDir)) {
+  app.use('/uploads', express.static(repoUploadsDir, uploadStaticOptions));
+}
 
 // Helper for unique IDs
 function generateId(prefix: string) {
