@@ -938,12 +938,23 @@ function isAllowedAdminHost(req: Request): boolean {
   return host.endsWith('.onrender.com') || host === 'localhost' || host === '127.0.0.1';
 }
 
+function isValidAdminPasskey(candidate: unknown): boolean {
+  if (typeof candidate !== 'string' || !candidate) return false;
+  try {
+    const row = db.prepare("SELECT value FROM admin_settings WHERE key = 'admin_passkey_hash'").get() as { value: string } | undefined;
+    if (row?.value) {
+      return bcrypt.compareSync(candidate, row.value);
+    }
+  } catch {}
+  return candidate === WINDERVALE_ADMIN_KEY;
+}
+
 function verifyAdmin(req: Request, res: Response, next: () => void) {
   if (!isAllowedAdminHost(req)) {
     return res.status(404).json({ error: 'Not found' });
   }
   const adminKey = req.headers['x-admin-key'] || req.query.adminKey;
-  if (adminKey === WINDERVALE_ADMIN_KEY) {
+  if (isValidAdminPasskey(adminKey)) {
     return next();
   }
   return res.status(403).json({ error: 'Unauthorized: Invalid administrative passkey' });
@@ -954,10 +965,33 @@ app.post('/api/admin/verify', adminRateLimiter, (req: Request, res: Response) =>
     return res.status(404).json({ error: 'Not found' });
   }
   const { adminKey } = req.body;
-  if (adminKey === WINDERVALE_ADMIN_KEY) {
+  if (isValidAdminPasskey(adminKey)) {
     return res.json({ valid: true });
   }
   return res.status(401).json({ valid: false, error: 'Incorrect administrative passkey' });
+});
+
+app.post('/api/admin/change-passkey', adminRateLimiter, verifyAdmin, (req: Request, res: Response) => {
+  const { currentPasskey, newPasskey } = req.body;
+  if (!currentPasskey || !isValidAdminPasskey(currentPasskey)) {
+    return res.status(401).json({ error: 'Current passkey is incorrect.' });
+  }
+  if (!newPasskey || typeof newPasskey !== 'string' || newPasskey.trim().length < 6) {
+    return res.status(400).json({ error: 'New passkey must be at least 6 characters long.' });
+  }
+  try {
+    const hashed = bcrypt.hashSync(newPasskey.trim(), 10);
+    const now = new Date().toISOString();
+    db.prepare(`
+      INSERT INTO admin_settings (key, value, updated_at)
+      VALUES ('admin_passkey_hash', ?, ?)
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+    `).run(hashed, now);
+    return res.json({ success: true, message: 'Admin passkey updated successfully.' });
+  } catch (err) {
+    console.error('Failed to update admin passkey:', err);
+    return res.status(500).json({ error: 'Failed to save new admin passkey.' });
+  }
 });
 
 app.get('/api/admin/pending-users', adminRateLimiter, verifyAdmin, (req: Request, res: Response) => {
@@ -4888,7 +4922,7 @@ function requireAdmin(req: Request, res: Response, next: () => void) {
     return res.status(404).json({ error: 'Not found' });
   }
   const key = req.headers['x-admin-key'] || req.body?.adminKey || req.query?.adminKey;
-  if (key !== ADMIN_PASSKEY) {
+  if (!isValidAdminPasskey(key)) {
     return res.status(401).json({ error: 'Unauthorized: Invalid administrative curation passkey' });
   }
   next();
@@ -4900,7 +4934,7 @@ const handleAdminVerify = (req: Request, res: Response) => {
     return res.status(404).json({ error: 'Not found' });
   }
   const { adminKey } = req.body;
-  if (adminKey === ADMIN_PASSKEY) {
+  if (isValidAdminPasskey(adminKey)) {
     return res.json({ success: true, valid: true, message: 'Administrative access granted' });
   }
   return res.status(401).json({ error: 'Invalid administrative passkey', valid: false });

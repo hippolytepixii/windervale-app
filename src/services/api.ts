@@ -1202,6 +1202,19 @@ export const api = {
     return handleResponse(res);
   },
 
+  async changeAdminPasskey(currentPasskey: string, newPasskey: string): Promise<{ success: boolean; message: string }> {
+    const adminKey = sessionStorage.getItem('windervale_admin_key') || '';
+    const res = await fetch(`${API_BASE}/admin/change-passkey`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-admin-key': adminKey,
+      },
+      body: JSON.stringify({ currentPasskey, newPasskey }),
+    });
+    return handleResponse(res);
+  },
+
   async getApplications(status: string = 'all', search: string = ''): Promise<{ applications: any[] }> {
     const adminKey = sessionStorage.getItem('windervale_admin_key') || '';
     const params = new URLSearchParams();

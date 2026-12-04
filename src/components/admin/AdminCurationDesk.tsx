@@ -24,6 +24,9 @@ import {
   Clock,
   CheckCircle2,
   XCircle,
+  KeyRound,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 
 interface AdminCurationDeskProps {
@@ -61,6 +64,46 @@ export const AdminCurationDesk: React.FC<AdminCurationDeskProps> = ({
 
   // Lightbox for ID document or avatar preview
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
+
+  // In-desk Set / Change Passkey modal state
+  const [passkeyModalOpen, setPasskeyModalOpen] = useState(false);
+  const [currentPasskeyInput, setCurrentPasskeyInput] = useState('');
+  const [newPasskeyInput, setNewPasskeyInput] = useState('');
+  const [confirmPasskeyInput, setConfirmPasskeyInput] = useState('');
+  const [showPasskeys, setShowPasskeys] = useState(false);
+  const [savingPasskey, setSavingPasskey] = useState(false);
+  const [passkeyError, setPasskeyError] = useState<string | null>(null);
+  const [passkeySuccess, setPasskeySuccess] = useState(false);
+
+  const handleSaveNewPasskey = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasskeyError(null);
+    if (newPasskeyInput.trim().length < 6) {
+      setPasskeyError('New passkey must be at least 6 characters long.');
+      return;
+    }
+    if (newPasskeyInput.trim() !== confirmPasskeyInput.trim()) {
+      setPasskeyError('New passkey and confirmation do not match.');
+      return;
+    }
+    setSavingPasskey(true);
+    try {
+      await api.changeAdminPasskey(currentPasskeyInput.trim(), newPasskeyInput.trim());
+      sessionStorage.setItem('windervale_admin_key', newPasskeyInput.trim());
+      setPasskeySuccess(true);
+      setCurrentPasskeyInput('');
+      setNewPasskeyInput('');
+      setConfirmPasskeyInput('');
+      setTimeout(() => {
+        setPasskeySuccess(false);
+        setPasskeyModalOpen(false);
+      }, 1500);
+    } catch (err: any) {
+      setPasskeyError(err.message || 'Failed to update admin passkey.');
+    } finally {
+      setSavingPasskey(false);
+    }
+  };
 
   useEffect(() => {
     loadData();
@@ -309,6 +352,22 @@ export const AdminCurationDesk: React.FC<AdminCurationDeskProps> = ({
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               <span>Refresh</span>
+            </button>
+
+            <button
+              onClick={() => {
+                setPasskeyError(null);
+                setPasskeySuccess(false);
+                setCurrentPasskeyInput(sessionStorage.getItem('windervale_admin_key') || '');
+                setNewPasskeyInput('');
+                setConfirmPasskeyInput('');
+                setPasskeyModalOpen(true);
+              }}
+              className="px-3.5 py-2 bg-[#fbf6f0] hover:bg-black hover:text-white text-black border-[2px] border-black font-mono text-xs font-bold uppercase flex items-center gap-1.5 cursor-pointer transition-colors"
+              title="Set or change your private admin passkey"
+            >
+              <KeyRound className="w-3.5 h-3.5" />
+              <span>Set Passkey</span>
             </button>
 
             <button
@@ -961,6 +1020,119 @@ export const AdminCurationDesk: React.FC<AdminCurationDeskProps> = ({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* SET / CHANGE ADMIN PASSKEY MODAL */}
+      {passkeyModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-white border-[2.5px] border-black p-6 space-y-4 shadow-[6px_6px_0px_#000]">
+            <div className="flex items-center justify-between border-b-[2px] border-black pb-3">
+              <h3 className="font-arthouse font-bold text-sm uppercase tracking-wider text-black flex items-center gap-2">
+                <KeyRound className="w-4 h-4" />
+                <span>Set Private Admin Passkey</span>
+              </h3>
+              <button
+                onClick={() => setPasskeyModalOpen(false)}
+                className="p-1 border border-black hover:bg-black hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {passkeySuccess ? (
+              <div className="py-6 text-center space-y-2">
+                <CheckCircle2 className="w-10 h-10 text-[#1F6E43] mx-auto" />
+                <p className="font-fun font-bold text-lg text-black">Passkey Updated!</p>
+                <p className="font-mono text-xs text-black/70">
+                  Your new private passkey is now active and saved securely.
+                </p>
+              </div>
+            ) : (
+              <form onSubmit={handleSaveNewPasskey} className="space-y-4">
+                <p className="font-mono text-xs text-black/70 leading-relaxed">
+                  Set your own secret passkey here. The old passkey will stop working immediately.
+                </p>
+
+                {passkeyError && (
+                  <div className="p-3 bg-[#722F37] text-white border border-black font-mono text-xs flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{passkeyError}</span>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block font-mono text-xs font-bold uppercase text-black mb-1">
+                    Current Passkey
+                  </label>
+                  <input
+                    type={showPasskeys ? 'text' : 'password'}
+                    required
+                    value={currentPasskeyInput}
+                    onChange={(e) => setCurrentPasskeyInput(e.target.value)}
+                    className="w-full p-2.5 bg-[#fbf6f0] border-[2px] border-black font-mono text-xs text-black focus:outline-none focus:bg-white"
+                    placeholder="Enter current passkey..."
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-mono text-xs font-bold uppercase text-black mb-1">
+                    New Passkey (min 6 characters)
+                  </label>
+                  <input
+                    type={showPasskeys ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    value={newPasskeyInput}
+                    onChange={(e) => setNewPasskeyInput(e.target.value)}
+                    className="w-full p-2.5 bg-[#fbf6f0] border-[2px] border-black font-mono text-xs text-black focus:outline-none focus:bg-white"
+                    placeholder="Enter your new secret passkey..."
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-mono text-xs font-bold uppercase text-black mb-1">
+                    Confirm New Passkey
+                  </label>
+                  <input
+                    type={showPasskeys ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    value={confirmPasskeyInput}
+                    onChange={(e) => setConfirmPasskeyInput(e.target.value)}
+                    className="w-full p-2.5 bg-[#fbf6f0] border-[2px] border-black font-mono text-xs text-black focus:outline-none focus:bg-white"
+                    placeholder="Re-enter your new passkey..."
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowPasskeys((s) => !s)}
+                  className="inline-flex items-center gap-1.5 font-mono text-xs text-black/65 hover:text-black cursor-pointer"
+                >
+                  {showPasskeys ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  <span>{showPasskeys ? 'Hide passkeys' : 'Show passkeys'}</span>
+                </button>
+
+                <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-black/15">
+                  <button
+                    type="button"
+                    onClick={() => setPasskeyModalOpen(false)}
+                    className="px-4 py-2 border-[2px] border-black bg-white text-black font-mono text-xs font-bold uppercase hover:bg-[#fbf6f0] cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingPasskey}
+                    className="px-4 py-2 border-[2px] border-black bg-black hover:bg-[#722F37] text-white font-mono text-xs font-bold uppercase cursor-pointer transition-colors disabled:opacity-50"
+                  >
+                    {savingPasskey ? 'Saving...' : 'Save New Passkey'}
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}

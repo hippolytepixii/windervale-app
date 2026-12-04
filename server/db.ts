@@ -750,6 +750,13 @@ export function initializeDatabase() {
       updated_at TEXT NOT NULL,
       FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
     );
+
+    -- 19. Admin Settings (Hashed Admin Passkey)
+    CREATE TABLE IF NOT EXISTS admin_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
   `);
 
   // Safe incremental migrations for existing databases
@@ -1450,7 +1457,8 @@ export const ALL_DATABASE_TABLES = [
   'user_reports',
   'project_discussions',
   'studio_daw_sessions',
-  'ip_slip_sheets'
+  'ip_slip_sheets',
+  'admin_settings'
 ];
 
 /**
