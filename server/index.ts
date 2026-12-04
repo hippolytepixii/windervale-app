@@ -585,7 +585,7 @@ app.get('/api/auth/check-email', (req: Request, res: Response) => {
   return res.json({
     exists: true,
     name: user.name,
-    approval_status: profile?.approval_status || 'approved'
+    approval_status: profile?.approval_status || 'pending'
   });
 });
 
@@ -1145,18 +1145,27 @@ app.post('/api/admin/verify-email', adminRateLimiter, verifyAdmin, (req: Request
 });
 
 app.post('/api/admin/reject-user', adminRateLimiter, verifyAdmin, (req: Request, res: Response) => {
-  const { userId } = req.body;
+  const { userId, reason } = req.body;
   if (!userId) {
     return res.status(400).json({ error: 'User ID is required' });
   }
 
   const now = new Date().toISOString();
-  db.prepare(`
+  const result = db.prepare(`
     UPDATE profiles SET
       approval_status = 'rejected',
+      rejection_reason = ?,
+      reviewed_at = ?,
+      reviewed_by = 'Curation Desk',
       updated_at = ?
     WHERE user_id = ?
-  `).run(now, userId);
+  `).run(reason || null, now, now, userId);
+
+  if (result.changes === 0) {
+    return res.status(404).json({ error: 'User profile not found' });
+  }
+
+  try { backupRegisteredUsers(); } catch {}
 
   return res.json({ success: true, message: 'Creative application declined' });
 });

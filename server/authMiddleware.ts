@@ -38,6 +38,32 @@ export function authenticate(req: AuthRequest, res: Response, next: NextFunction
       role: string;
     };
     req.user = decoded;
+
+    // Enforce backend admission gate: pending/rejected/banned users may ONLY call session status & logout endpoints
+    const reqUrl = (req.originalUrl || req.path || '').split('?')[0];
+    const isSessionCheckEndpoint =
+      !reqUrl ||
+      reqUrl === '/api/auth/me' ||
+      reqUrl === '/api/auth/logout' ||
+      reqUrl === '/api/auth/verify-email' ||
+      reqUrl.startsWith('/api/legal');
+
+    if (!isSessionCheckEndpoint && decoded.role !== 'admin') {
+      const prof = db
+        .prepare('SELECT approval_status FROM profiles WHERE user_id = ?')
+        .get(decoded.id) as { approval_status?: string } | undefined;
+      if (!prof || prof.approval_status !== 'approved') {
+        const st = prof?.approval_status || 'pending';
+        return res.status(403).json({
+          error:
+            st === 'rejected' || st === 'banned'
+              ? 'Access denied: Your application was not approved by the curation desk.'
+              : 'Access restricted: Your application is still pending curation approval.',
+          approval_status: st,
+        });
+      }
+    }
+
     next();
   } catch (err) {
     return res.status(401).json({ error: 'Invalid or expired authentication session' });

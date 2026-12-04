@@ -195,8 +195,9 @@ const MainLayout: React.FC = () => {
     );
   }
 
-  // If user is logged in, but not yet approved by curation team:
-  if (profile && profile.approval_status === 'pending') {
+  // Strict Admission Gate: ONLY explicitly approved members may enter the ecosystem.
+  // Pending, rejected, or banned accounts are strictly blocked at the Curation Gate.
+  if (!profile || profile.approval_status !== 'approved') {
     return (
       <CurationPendingView
         onApproved={() => {

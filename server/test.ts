@@ -322,6 +322,57 @@ assert(verifiedByHash && verifiedByHash.id === testSlipId, 'IP Slip Sheet succes
 db.prepare('DELETE FROM ip_slip_sheets WHERE id = ?').run(testSlipId);
 assert(!db.prepare('SELECT * FROM ip_slip_sheets WHERE id = ?').get(testSlipId), 'Test slip sheet cleaned up successfully');
 
+// 25. Strict Admission Gate Verification (Rejected & Pending users blocked from ecosystem routes)
+const gateUserId = `u-gate-${Date.now()}`;
+const gateEmail = `gate-${Date.now()}@test.art`;
+const gateNow = new Date().toISOString();
+db.prepare(`
+  INSERT INTO users (id, email, password_hash, name, role, email_verified, created_at, updated_at)
+  VALUES (?, ?, ?, 'Gate Test User', 'creative', 0, ?, ?)
+`).run(gateUserId, gateEmail, bcrypt.hashSync('testpass123', 6), gateNow, gateNow);
+db.prepare(`
+  INSERT INTO profiles (user_id, display_name, handle, approval_status, updated_at)
+  VALUES (?, 'Gate Test User', ?, 'pending', ?)
+`).run(gateUserId, `gatetest${Date.now()}`, gateNow);
+
+const gateToken = jwt.sign({ id: gateUserId, email: gateEmail, name: 'Gate Test User', role: 'creative' }, JWT_SECRET);
+
+// 25a. Pending user blocked from ecosystem route (/api/projects) with 403
+const resPendingEco = createMockResponse();
+let pendingEcoNext = false;
+authenticate({ headers: { authorization: `Bearer ${gateToken}` }, originalUrl: '/api/projects' } as any, resPendingEco, () => { pendingEcoNext = true; });
+assert(!pendingEcoNext && resPendingEco.statusCode === 403 && resPendingEco.body?.approval_status === 'pending', 'Pending user is strictly blocked from ecosystem routes with 403 Forbidden');
+
+// 25b. Pending user allowed on /api/auth/me to check curation status
+const resPendingMe = createMockResponse();
+let pendingMeNext = false;
+authenticate({ headers: { authorization: `Bearer ${gateToken}` }, originalUrl: '/api/auth/me' } as any, resPendingMe, () => { pendingMeNext = true; });
+assert(pendingMeNext && resPendingMe.statusCode === 200, 'Pending user can check status via /api/auth/me');
+
+// 25c. Rejected user strictly blocked from ecosystem route (/api/creatives) with 403
+db.prepare(`UPDATE profiles SET approval_status = 'rejected', rejection_reason = 'Test decline' WHERE user_id = ?`).run(gateUserId);
+const resRejectedEco = createMockResponse();
+let rejectedEcoNext = false;
+authenticate({ headers: { authorization: `Bearer ${gateToken}` }, originalUrl: '/api/creatives' } as any, resRejectedEco, () => { rejectedEcoNext = true; });
+assert(!rejectedEcoNext && resRejectedEco.statusCode === 403 && resRejectedEco.body?.approval_status === 'rejected', 'Rejected user is strictly blocked from ecosystem routes with 403 Forbidden');
+
+// 25d. Rejected user allowed on /api/auth/me to see Declined screen & logout
+const resRejectedMe = createMockResponse();
+let rejectedMeNext = false;
+authenticate({ headers: { authorization: `Bearer ${gateToken}` }, originalUrl: '/api/auth/me' } as any, resRejectedMe, () => { rejectedMeNext = true; });
+assert(rejectedMeNext && resRejectedMe.statusCode === 200, 'Rejected user can fetch /api/auth/me to render Application Declined gate');
+
+// 25e. Approved user passes cleanly on ecosystem routes
+db.prepare(`UPDATE profiles SET approval_status = 'approved' WHERE user_id = ?`).run(gateUserId);
+const resApprovedEco = createMockResponse();
+let approvedEcoNext = false;
+authenticate({ headers: { authorization: `Bearer ${gateToken}` }, originalUrl: '/api/creatives' } as any, resApprovedEco, () => { approvedEcoNext = true; });
+assert(approvedEcoNext && resApprovedEco.statusCode === 200, 'Approved user accesses ecosystem routes normally');
+
+// Cleanup gate test user
+db.prepare('DELETE FROM profiles WHERE user_id = ?').run(gateUserId);
+db.prepare('DELETE FROM users WHERE id = ?').run(gateUserId);
+
 console.log(`\n================================`);
 console.log(`TEST RESULTS: ${passed} PASSED, ${failed} FAILED`);
 console.log(`================================`);

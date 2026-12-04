@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { ShieldCheck, Clock, RefreshCw, Mail, CheckCircle2 } from 'lucide-react';
+import { ShieldCheck, Clock, RefreshCw, XCircle } from 'lucide-react';
 
 interface CurationPendingViewProps {
   onApproved: () => void;
@@ -11,9 +11,13 @@ export const CurationPendingView: React.FC<CurationPendingViewProps> = ({ onAppr
   const [checking, setChecking] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
-  // Background auto-polling: Polls every 4 seconds so that as soon as the profile is approved by the admin on the backend,
-  // the user automatically enters without having to refresh or manually skip.
+  const status = profile?.approval_status || 'pending';
+  const isRejected = status === 'rejected' || status === 'banned';
+  const rejectionReason = (profile as any)?.rejection_reason;
+
+  // Background auto-polling only while pending (stops immediately if rejected/banned)
   useEffect(() => {
+    if (isRejected) return;
     const pollInterval = setInterval(async () => {
       try {
         const updated = await refreshProfile();
@@ -25,7 +29,7 @@ export const CurationPendingView: React.FC<CurationPendingViewProps> = ({ onAppr
     }, 4000);
 
     return () => clearInterval(pollInterval);
-  }, [refreshProfile, onApproved]);
+  }, [refreshProfile, onApproved, isRejected]);
 
   const handleCheckStatus = async () => {
     setChecking(true);
@@ -34,6 +38,8 @@ export const CurationPendingView: React.FC<CurationPendingViewProps> = ({ onAppr
       const updated = await refreshProfile();
       if (updated?.approval_status === 'approved') {
         onApproved();
+      } else if (updated?.approval_status === 'rejected' || updated?.approval_status === 'banned') {
+        setMessage('Your application has been declined by the Windervale curation desk.');
       } else {
         setMessage('Your application is queued in the curation desk. Admission and email verification are reviewed manually on the backend.');
       }
@@ -43,6 +49,66 @@ export const CurationPendingView: React.FC<CurationPendingViewProps> = ({ onAppr
       setChecking(false);
     }
   };
+
+  // Dedicated locked screen for declined / rejected accounts (ZERO access to ecosystem)
+  if (isRejected) {
+    return (
+      <div className="min-h-screen w-full bg-[#fbf6f0] text-black select-none p-4 sm:p-6 md:p-10 flex flex-col justify-center items-center film-grain">
+        <div className="w-full max-w-md md:max-w-xl bg-white border-[2.5px] border-black p-6 sm:p-8 md:p-10 space-y-6">
+          <div className="flex items-center justify-between border-b-[2.5px] border-black pb-3 font-mono text-[10px]">
+            <span className="font-bold text-black tracking-widest uppercase">
+              WINDERVALE ADMISSION &middot; DECISION
+            </span>
+            <span className="font-bold text-white bg-[#722F37] border-[1.5px] border-black px-2 py-0.5 uppercase">
+              {status === 'banned' ? 'ACCESS REVOKED' : 'APPLICATION DECLINED'}
+            </span>
+          </div>
+
+          <div className="space-y-2 text-center pt-2">
+            <XCircle className="w-10 h-10 text-[#722F37] mx-auto" />
+            <span className="font-brand text-3xl sm:text-4xl text-black lowercase block leading-none">
+              windervale
+            </span>
+            <h1 className="font-arthouse font-bold text-lg sm:text-xl text-black uppercase tracking-wider mt-2">
+              {status === 'banned' ? 'ACCOUNT SUSPENDED' : 'ADMISSION NOT APPROVED'}
+            </h1>
+            <p className="font-fun italic text-sm text-black/80 leading-relaxed max-w-sm mx-auto">
+              Thank you for your interest in Windervale. At this time, your monograph application has not been approved for directory access.
+            </p>
+          </div>
+
+          {rejectionReason && (
+            <div className="border-[2px] border-[#722F37] bg-[#fbf6f0] p-4 space-y-1.5">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#722F37] block">
+                Editorial Note
+              </span>
+              <p className="font-mono text-xs text-black/85 leading-relaxed">
+                {rejectionReason}
+              </p>
+            </div>
+          )}
+
+          <div className="border-[2px] border-black bg-[#fbf6f0] p-4 space-y-2 font-mono text-xs">
+            <div className="flex justify-between border-b border-black/15 pb-1.5">
+              <span className="text-black/60 uppercase text-[10px]">Applicant</span>
+              <span className="font-bold text-black">{user?.name}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-black/60 uppercase text-[10px]">Email</span>
+              <span className="text-black">{user?.email}</span>
+            </div>
+          </div>
+
+          <button
+            onClick={logout}
+            className="w-full py-3.5 px-4 bg-black hover:bg-[#722F37] text-white font-arthouse font-bold text-xs uppercase tracking-wider border-[2.5px] border-black cursor-pointer transition-colors"
+          >
+            Sign Out &amp; Return
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen w-full bg-[#fbf6f0] text-black select-none p-4 sm:p-6 md:p-10 flex flex-col justify-center items-center film-grain">
