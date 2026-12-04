@@ -57,7 +57,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
 
   if (isAuthenticated) {
     return (
-      <div className="min-h-screen bg-[#fbf6f0] p-4 sm:p-6 flex flex-col items-center justify-center">
+      <div className="min-h-screen w-full bg-[#fbf6f0]">
         <AdminCurationDesk
           onClose={() => {
             handleLogoutAdmin();
@@ -70,43 +70,43 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
   }
 
   return (
-    <div className="min-h-screen w-full bg-[#fbf6f0] text-black select-none p-4 sm:p-6 flex flex-col justify-center items-center film-grain">
-      <div className="w-full max-w-md bg-white border-[2.5px] border-black p-6 sm:p-8 space-y-6">
+    <div className="min-h-screen w-full bg-[#fbf6f0] text-black select-none p-4 sm:p-8 flex flex-col justify-center items-center film-grain">
+      <div className="w-full max-w-md bg-white border-[2px] border-black p-7 sm:p-9 space-y-6 shadow-[4px_4px_0px_#000]">
         {/* Folio */}
-        <div className="flex items-center justify-between border-b-[2.5px] border-black pb-3 font-mono text-[10px]">
+        <div className="flex items-center justify-between border-b-[2px] border-black pb-3 font-mono text-xs">
           <span className="font-bold text-black tracking-widest uppercase flex items-center gap-1.5">
-            <Shield className="w-3.5 h-3.5 text-[#000000] stroke-[2.5]" />
-            WINDERVALE CURATION DESK
+            <Shield className="w-4 h-4 text-black stroke-[2.2]" />
+            CURATION DESK
           </span>
-          <span className="font-bold text-white bg-[#000000] border-[1.5px] border-black px-2 py-0.5 uppercase">
+          <span className="font-bold text-white bg-black px-2.5 py-0.5 text-[10px] uppercase">
             ADMIN ONLY
           </span>
         </div>
 
         {/* Wordmark and Header */}
-        <div className="space-y-2 text-center pt-2">
-          <span className="font-brand text-3xl sm:text-4xl text-black lowercase block leading-none">
+        <div className="space-y-2 text-center pt-1">
+          <span className="font-brand text-4xl text-black lowercase block leading-none">
             windervale
           </span>
-          <h1 className="font-arthouse font-bold text-lg sm:text-xl text-black uppercase tracking-wider mt-2">
-            CURATION DESK ACCESS
+          <h1 className="font-arthouse font-bold text-lg text-black uppercase tracking-wider pt-1">
+            ADMIN CONSOLE ACCESS
           </h1>
-          <p className="font-fun italic text-sm text-black/80 leading-relaxed max-w-xs mx-auto">
-            Restricted editorial console. Enter administrative passkey to review, approve, or reject candidate monographs.
+          <p className="font-fun italic text-sm text-black/75 leading-relaxed max-w-xs mx-auto">
+            Enter your administrative passkey to review, approve, or manage candidate applications.
           </p>
         </div>
 
         {error && (
-          <div className="p-3 bg-black text-white border-[2px] border-black font-mono text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-[#000000] shrink-0" />
+          <div className="p-3.5 bg-[#722F37] text-white border-[2px] border-black font-mono text-xs flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-white shrink-0" />
             <span>{error}</span>
           </div>
         )}
 
         {/* Form */}
         <form onSubmit={handleLogin} className="space-y-4">
-          <div className="space-y-1">
-            <label className="block font-mono text-[10px] uppercase font-bold text-black tracking-wider">
+          <div className="space-y-1.5">
+            <label className="block font-mono text-xs uppercase font-bold text-black tracking-wider">
               Administrative Passkey
             </label>
             <div className="relative">
@@ -116,25 +116,22 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onExit }) => {
                 value={passkey}
                 onChange={(e) => setPasskey(e.target.value)}
                 placeholder="Enter admin passkey..."
-                className="w-full bg-[#fbf6f0] border-[2.5px] border-black p-3 font-mono text-xs text-black focus:outline-none"
+                className="w-full bg-[#fbf6f0] border-[2px] border-black p-3.5 pr-10 font-mono text-sm text-black focus:outline-none focus:bg-white"
               />
-              <KeyRound className="w-4 h-4 text-black/40 absolute right-3 top-3.5 pointer-events-none" />
+              <KeyRound className="w-4 h-4 text-black/45 absolute right-3.5 top-4 pointer-events-none" />
             </div>
-            <span className="font-mono text-[9px] text-black/60 block pt-0.5">
-              Default secret: <code className="bg-black/10 px-1 py-0.5 font-bold text-black">windervale-curation-desk-2026</code>
-            </span>
           </div>
 
           <button
             type="submit"
             disabled={loading || !passkey.trim()}
-            className="w-full py-3 px-4 bg-black hover:bg-[#000000] hover:text-white text-white font-arthouse font-bold text-xs uppercase tracking-wider border-[2.5px] border-black cursor-pointer transition-colors disabled:opacity-50"
+            className="w-full py-3.5 px-4 bg-black hover:bg-[#722F37] text-white font-arthouse font-bold text-xs uppercase tracking-wider border-[2px] border-black cursor-pointer transition-colors disabled:opacity-50"
           >
             {loading ? 'VERIFYING PASSKEY...' : 'ENTER CURATION DESK \u2192'}
           </button>
         </form>
 
-        <div className="text-center pt-2 border-t-[1.5px] border-black/20">
+        <div className="text-center pt-3 border-t border-black/15">
           <button
             onClick={onExit}
             className="flex items-center justify-center gap-1.5 mx-auto font-mono text-xs text-black/70 hover:text-black uppercase tracking-wider cursor-pointer"
