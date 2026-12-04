@@ -1337,10 +1337,12 @@ function seedData() {
     );
   }
 
-  // Ensure initial seed fixtures (Maya Rao, etc.) always exist if users table is empty
-  const existingUsers = db.prepare('SELECT count(*) as count FROM users').get() as { count: number };
-  if (existingUsers.count === 0) {
-    seedTestFixtures();
+  // Only auto-seed fixture accounts during automated test runs (never resurrect demo profiles in production)
+  if (isTestRun) {
+    const existingUsers = db.prepare('SELECT count(*) as count FROM users').get() as { count: number };
+    if (existingUsers.count === 0) {
+      seedTestFixtures();
+    }
   }
   restoreRegisteredUsers();
 }

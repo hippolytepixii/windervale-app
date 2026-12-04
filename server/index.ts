@@ -1170,6 +1170,50 @@ app.post('/api/admin/reject-user', adminRateLimiter, verifyAdmin, (req: Request,
   return res.json({ success: true, message: 'Creative application declined' });
 });
 
+// Permanently delete a user & all associated records from the database
+app.delete('/api/admin/users/:userId', adminRateLimiter, verifyAdmin, (req: Request, res: Response) => {
+  const { userId } = req.params;
+  if (!userId) {
+    return res.status(400).json({ error: 'User ID is required' });
+  }
+
+  const target = db.prepare('SELECT id, role FROM users WHERE id = ?').get(userId) as { id: string; role: string } | undefined;
+  if (!target) {
+    return res.status(404).json({ error: 'User not found' });
+  }
+  if (target.role === 'admin') {
+    return res.status(403).json({ error: 'Cannot delete admin account' });
+  }
+
+  try {
+    const wipeUser = db.transaction((uid: string) => {
+      const safeRun = (sql: string, ...args: any[]) => {
+        try { db.prepare(sql).run(...args); } catch {}
+      };
+      safeRun('DELETE FROM revoked_tokens WHERE user_id = ?', uid);
+      safeRun('DELETE FROM legal_acceptances WHERE user_id = ?', uid);
+      safeRun('DELETE FROM notifications WHERE user_id = ?', uid);
+      safeRun('DELETE FROM user_blocks WHERE blocker_id = ? OR blocked_id = ?', uid, uid);
+      safeRun('DELETE FROM user_reports WHERE reporter_id = ? OR reported_id = ?', uid, uid);
+      safeRun('DELETE FROM connections WHERE requester_id = ? OR recipient_id = ?', uid, uid);
+      safeRun('DELETE FROM messages WHERE sender_id = ? OR receiver_id = ?', uid, uid);
+      safeRun('DELETE FROM project_members WHERE user_id = ?', uid);
+      safeRun('DELETE FROM workspace_members WHERE user_id = ?', uid);
+      safeRun('DELETE FROM workspaces WHERE owner_id = ?', uid);
+      safeRun('DELETE FROM profiles WHERE user_id = ?', uid);
+      db.prepare('DELETE FROM users WHERE id = ?').run(uid);
+    });
+
+    wipeUser(userId);
+    try { backupRegisteredUsers(); } catch {}
+
+    return res.json({ success: true, message: 'User profile permanently deleted.' });
+  } catch (err: any) {
+    console.error('Failed to permanently delete user:', err);
+    return res.status(500).json({ error: 'Failed to permanently delete user profile' });
+  }
+});
+
 // Admin Enterprise Backup Trigger (Binary & JSON snapshot)
 app.post('/api/admin/backup', adminRateLimiter, verifyAdmin, async (req: Request, res: Response) => {
   try {

@@ -27,6 +27,7 @@ import {
   KeyRound,
   Eye,
   EyeOff,
+  Trash2,
 } from 'lucide-react';
 
 interface AdminCurationDeskProps {
@@ -61,6 +62,9 @@ export const AdminCurationDesk: React.FC<AdminCurationDeskProps> = ({
   const [rejectReason, setRejectReason] = useState(
     'Application does not meet current editorial focus.'
   );
+
+  // Clean inline permanent delete confirmation modal
+  const [deleteModalUser, setDeleteModalUser] = useState<any | null>(null);
 
   // Lightbox for ID document or avatar preview
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
@@ -256,6 +260,37 @@ export const AdminCurationDesk: React.FC<AdminCurationDeskProps> = ({
       if (onActionCompleted) onActionCompleted();
     } catch (err: any) {
       alert(err.message || 'Rejection failed');
+    } finally {
+      setActionUserId(null);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteModalUser) return;
+    const userId = deleteModalUser.user_id;
+    const prevStatus = deleteModalUser.approval_status;
+    setActionUserId(userId);
+    try {
+      await api.deleteAdminUser(userId);
+      setApplications((prev) => {
+        const next = prev.filter((app) => app.user_id !== userId);
+        setSelectedUserId((curr) => (curr === userId ? next[0]?.user_id || null : curr));
+        return next;
+      });
+      if (stats) {
+        setStats({
+          ...stats,
+          total_applications: Math.max(0, stats.total_applications - 1),
+          pending: prevStatus === 'pending' ? Math.max(0, stats.pending - 1) : stats.pending,
+          approved: prevStatus === 'approved' ? Math.max(0, stats.approved - 1) : stats.approved,
+          rejected: prevStatus === 'rejected' ? Math.max(0, stats.rejected - 1) : stats.rejected,
+        });
+      }
+      setDeleteModalUser(null);
+      setMobileShowDetail(false);
+      if (onActionCompleted) onActionCompleted();
+    } catch (err: any) {
+      alert(err.message || 'Permanent deletion failed');
     } finally {
       setActionUserId(null);
     }
@@ -731,6 +766,16 @@ export const AdminCurationDesk: React.FC<AdminCurationDeskProps> = ({
                       </span>
                     </button>
                   )}
+
+                  <button
+                    onClick={() => setDeleteModalUser(selectedApplicant)}
+                    disabled={actionUserId === selectedApplicant.user_id}
+                    className="px-3.5 py-2.5 border-[2px] border-[#722F37] bg-white hover:bg-[#722F37] hover:text-white text-[#722F37] font-mono text-xs font-bold uppercase flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50"
+                    title="Permanently delete this profile"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    <span>Delete</span>
+                  </button>
                 </div>
               </div>
 
@@ -1133,6 +1178,57 @@ export const AdminCurationDesk: React.FC<AdminCurationDeskProps> = ({
                 </div>
               </form>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* PERMANENT DELETE CONFIRMATION MODAL */}
+      {deleteModalUser && (
+        <div
+          onClick={() => setDeleteModalUser(null)}
+          className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-white border-[2.5px] border-black shadow-[6px_6px_0px_#000] p-6 space-y-4"
+          >
+            <div className="flex items-center justify-between border-b-2 border-black pb-3">
+              <div className="flex items-center gap-2 text-[#722F37]">
+                <Trash2 className="w-4 h-4" />
+                <h3 className="font-fun font-bold text-lg text-black">
+                  Permanently Delete Profile
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeleteModalUser(null)}
+                className="p-1 text-black/60 hover:text-black cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="font-mono text-xs text-black/80 leading-relaxed">
+              This will permanently erase <strong>{deleteModalUser.name}</strong> ({deleteModalUser.email}) and all their profile data from the database. This cannot be undone.
+            </p>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-black/15">
+              <button
+                type="button"
+                onClick={() => setDeleteModalUser(null)}
+                className="px-4 py-2 border-[2px] border-black bg-white text-black font-mono text-xs font-bold uppercase hover:bg-[#fbf6f0] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDelete}
+                disabled={actionUserId === deleteModalUser.user_id}
+                className="px-4 py-2 border-[2px] border-black bg-[#722F37] hover:bg-black text-white font-mono text-xs font-bold uppercase cursor-pointer transition-colors disabled:opacity-50"
+              >
+                {actionUserId === deleteModalUser.user_id ? 'Deleting...' : 'Delete Permanently'}
+              </button>
+            </div>
           </div>
         </div>
       )}

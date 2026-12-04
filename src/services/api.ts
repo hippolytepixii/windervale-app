@@ -1304,6 +1304,17 @@ export const api = {
     return handleResponse(res);
   },
 
+  async deleteAdminUser(userId: string): Promise<{ success: boolean; message: string }> {
+    const adminKey = sessionStorage.getItem('windervale_admin_key') || '';
+    const res = await fetch(`${API_BASE}/admin/users/${encodeURIComponent(userId)}`, {
+      method: 'DELETE',
+      headers: {
+        'x-admin-key': adminKey,
+      },
+    });
+    return handleResponse(res);
+  },
+
   // Safety, Blocking & Reporting
   async blockUser(userId: string): Promise<{ success: boolean; message: string }> {
     const res = await fetch(`${API_BASE}/users/${userId}/block`, {
