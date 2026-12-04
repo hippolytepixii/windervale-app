@@ -33,20 +33,32 @@ const MainLayout: React.FC = () => {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
+  const isRenderAdminHost = () => {
+    if (typeof window === 'undefined') return false;
+    const host = window.location.hostname.toLowerCase();
+    return host.endsWith('.onrender.com') || host === 'localhost' || host === '127.0.0.1';
+  };
+
   const [isAdminRoute, setIsAdminRoute] = useState(() => {
-    return typeof window !== 'undefined' && (
-      window.location.pathname.startsWith('/admin') ||
-      window.location.hash.startsWith('#admin') ||
-      window.location.search.includes('admin=true')
+    return (
+      isRenderAdminHost() &&
+      (
+        window.location.pathname.startsWith('/admin') ||
+        window.location.hash.startsWith('#admin') ||
+        window.location.search.includes('admin=true')
+      )
     );
   });
 
   useEffect(() => {
     const handleLocationChange = () => {
       setIsAdminRoute(
-        window.location.pathname.startsWith('/admin') ||
-        window.location.hash.startsWith('#admin') ||
-        window.location.search.includes('admin=true')
+        isRenderAdminHost() &&
+        (
+          window.location.pathname.startsWith('/admin') ||
+          window.location.hash.startsWith('#admin') ||
+          window.location.search.includes('admin=true')
+        )
       );
       const path = window.location.pathname.toLowerCase();
       const params = new URLSearchParams(window.location.search);

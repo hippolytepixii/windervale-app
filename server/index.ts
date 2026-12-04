@@ -933,7 +933,15 @@ if (process.env.NODE_ENV === 'production' && (!process.env.WINDERVALE_ADMIN_KEY 
   console.warn('[SECURITY WARNING] Running in production with default WINDERVALE_ADMIN_KEY. Configure WINDERVALE_ADMIN_KEY in environment variables.');
 }
 
+function isAllowedAdminHost(req: Request): boolean {
+  const host = (req.hostname || '').toLowerCase();
+  return host.endsWith('.onrender.com') || host === 'localhost' || host === '127.0.0.1';
+}
+
 function verifyAdmin(req: Request, res: Response, next: () => void) {
+  if (!isAllowedAdminHost(req)) {
+    return res.status(404).json({ error: 'Not found' });
+  }
   const adminKey = req.headers['x-admin-key'] || req.query.adminKey;
   if (adminKey === WINDERVALE_ADMIN_KEY) {
     return next();
@@ -942,6 +950,9 @@ function verifyAdmin(req: Request, res: Response, next: () => void) {
 }
 
 app.post('/api/admin/verify', adminRateLimiter, (req: Request, res: Response) => {
+  if (!isAllowedAdminHost(req)) {
+    return res.status(404).json({ error: 'Not found' });
+  }
   const { adminKey } = req.body;
   if (adminKey === WINDERVALE_ADMIN_KEY) {
     return res.json({ valid: true });
@@ -4873,6 +4884,9 @@ function calculateCompatibility(userProfile: any, targetProfile: any): {
 const ADMIN_PASSKEY = WINDERVALE_ADMIN_KEY;
 
 function requireAdmin(req: Request, res: Response, next: () => void) {
+  if (!isAllowedAdminHost(req)) {
+    return res.status(404).json({ error: 'Not found' });
+  }
   const key = req.headers['x-admin-key'] || req.body?.adminKey || req.query?.adminKey;
   if (key !== ADMIN_PASSKEY) {
     return res.status(401).json({ error: 'Unauthorized: Invalid administrative curation passkey' });
@@ -4882,6 +4896,9 @@ function requireAdmin(req: Request, res: Response, next: () => void) {
 
 // Verify admin passkey (supports /api/admin/verify and /api/admin/verify-key)
 const handleAdminVerify = (req: Request, res: Response) => {
+  if (!isAllowedAdminHost(req)) {
+    return res.status(404).json({ error: 'Not found' });
+  }
   const { adminKey } = req.body;
   if (adminKey === ADMIN_PASSKEY) {
     return res.json({ success: true, valid: true, message: 'Administrative access granted' });
