@@ -68,6 +68,8 @@ export const AdminCurationDesk: React.FC<AdminCurationDeskProps> = ({
 
   // Lightbox for ID document or avatar preview
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
+  const [protectedIdBlobUrl, setProtectedIdBlobUrl] = useState<string | null>(null);
+  const [loadingIdDoc, setLoadingIdDoc] = useState(false);
 
   // In-desk Set / Change Passkey modal state
   const [passkeyModalOpen, setPasskeyModalOpen] = useState(false);
@@ -167,6 +169,43 @@ export const AdminCurationDesk: React.FC<AdminCurationDeskProps> = ({
     selectedIndex >= 0
       ? visibleApplications[selectedIndex]
       : visibleApplications[0] || null;
+
+  // Securely load protected government ID document using admin passkey header
+  useEffect(() => {
+    let active = true;
+    let objectUrl: string | null = null;
+    const rawUrl = selectedApplicant?.id_document_url;
+    if (!rawUrl) {
+      setProtectedIdBlobUrl(null);
+      setLoadingIdDoc(false);
+      return;
+    }
+    setLoadingIdDoc(true);
+    setProtectedIdBlobUrl(null);
+    api
+      .fetchProtectedAdminDocument(rawUrl)
+      .then((blobUrl) => {
+        if (!active) {
+          if (blobUrl.startsWith('blob:')) URL.revokeObjectURL(blobUrl);
+          return;
+        }
+        objectUrl = blobUrl;
+        setProtectedIdBlobUrl(blobUrl);
+      })
+      .catch(() => {
+        if (active) setProtectedIdBlobUrl(null);
+      })
+      .finally(() => {
+        if (active) setLoadingIdDoc(false);
+      });
+
+    return () => {
+      active = false;
+      if (objectUrl && objectUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [selectedApplicant?.user_id, selectedApplicant?.id_document_url]);
 
   const handleSelectApplicant = (userId: string) => {
     setSelectedUserId(userId);
@@ -945,26 +984,37 @@ export const AdminCurationDesk: React.FC<AdminCurationDeskProps> = ({
                         {isImageUrl(selectedApplicant.id_document_url) && (
                           <button
                             type="button"
-                            onClick={() => setPreviewImageUrl(selectedApplicant.id_document_url)}
-                            className="w-full h-40 border border-black bg-white overflow-hidden block cursor-zoom-in"
+                            disabled={!protectedIdBlobUrl}
+                            onClick={() => protectedIdBlobUrl && setPreviewImageUrl(protectedIdBlobUrl)}
+                            className="w-full h-40 border border-black bg-white overflow-hidden block cursor-zoom-in disabled:cursor-wait"
                             title="Click to enlarge ID document"
                           >
-                            <img
-                              src={selectedApplicant.id_document_url}
-                              alt="Submitted ID Document"
-                              className="w-full h-full object-contain"
-                            />
+                            {protectedIdBlobUrl ? (
+                              <img
+                                src={protectedIdBlobUrl}
+                                alt="Submitted ID Document"
+                                className="w-full h-full object-contain"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center font-mono text-xs text-black/55">
+                                {loadingIdDoc ? 'Decrypting protected ID preview...' : 'Protected ID ready'}
+                              </div>
+                            )}
                           </button>
                         )}
-                        <a
-                          href={selectedApplicant.id_document_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-2 px-4 py-2 bg-black text-white hover:bg-[#722F37] font-mono text-xs font-bold uppercase transition-colors"
+                        <button
+                          type="button"
+                          disabled={!protectedIdBlobUrl}
+                          onClick={() => {
+                            if (protectedIdBlobUrl) {
+                              window.open(protectedIdBlobUrl, '_blank', 'noopener,noreferrer');
+                            }
+                          }}
+                          className="inline-flex items-center gap-2 px-4 py-2 bg-black text-white hover:bg-[#722F37] font-mono text-xs font-bold uppercase transition-colors cursor-pointer disabled:opacity-50"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
-                          <span>Open Full ID Document</span>
-                        </a>
+                          <span>{loadingIdDoc ? 'Loading ID...' : 'Open Full ID Document'}</span>
+                        </button>
                       </div>
                     ) : (
                       <p className="font-mono text-xs text-black/55 italic">

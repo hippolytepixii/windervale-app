@@ -1543,7 +1543,17 @@ export function exportFullDatabaseJson(customPath?: string): { success: boolean;
  * Restores all database tables from a JSON snapshot.
  */
 export function restoreFullDatabaseJson(jsonPath?: string): { success: boolean; restoredCounts: Record<string, number> } {
-  const targetPath = jsonPath || path.join(BACKUP_DIR, 'windervale_latest_snapshot.json');
+  const resolvedBackupRoot = path.resolve(BACKUP_DIR);
+  let targetPath = path.join(resolvedBackupRoot, 'windervale_latest_snapshot.json');
+  if (jsonPath) {
+    const candidate = path.resolve(jsonPath);
+    // Strict path containment: only allow files strictly inside BACKUP_DIR
+    if (!candidate.startsWith(resolvedBackupRoot + path.sep)) {
+      console.error('[SECURITY] Blocked database restore attempt outside BACKUP_DIR:', jsonPath);
+      return { success: false, restoredCounts: {} };
+    }
+    targetPath = candidate;
+  }
   const restoredCounts: Record<string, number> = {};
 
   if (!fs.existsSync(targetPath)) {
@@ -1559,18 +1569,26 @@ export function restoreFullDatabaseJson(jsonPath?: string): { success: boolean; 
       return { success: false, restoredCounts };
     }
 
+    // Allowlist only actual existing SQLite tables and safe identifier column names
+    const validTables = new Set(
+      (db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[])
+        .map(t => t.name)
+    );
+    const safeIdentifier = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
+
     const tx = db.transaction(() => {
       for (const [tableName, rows] of Object.entries(tables)) {
+        if (!validTables.has(tableName)) continue;
         if (!Array.isArray(rows) || rows.length === 0) continue;
 
         let insertedCount = 0;
         for (const row of rows) {
-          const keys = Object.keys(row);
+          const keys = Object.keys(row).filter(k => safeIdentifier.test(k));
           if (keys.length === 0) continue;
 
           const placeholders = keys.map(() => '?').join(', ');
           const columns = keys.join(', ');
-          const values = Object.values(row);
+          const values = keys.map(k => (row as any)[k]);
 
           try {
             db.prepare(`

@@ -500,7 +500,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
 
       if (avatarBase64) {
         try {
-          const upRes = await api.uploadFile(avatarBase64, avatarFileName || 'portrait.jpg');
+          const upRes = await api.uploadFile(avatarBase64, avatarFileName || 'portrait.jpg', 'avatar');
           uploadedAvatarUrl = upRes.url;
         } catch (uErr: any) {
           console.error('Avatar upload failed', uErr);
@@ -510,7 +510,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
 
       if (idBase64) {
         try {
-          const upIdRes = await api.uploadFile(idBase64, idFileName || 'gov_id.jpg');
+          const upIdRes = await api.uploadFile(idBase64, idFileName || 'gov_id.jpg', 'id_document');
           uploadedIdUrl = upIdRes.url;
         } catch (idErr: any) {
           console.error('ID upload failed', idErr);
@@ -634,6 +634,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
 
       const result = await oauthLogin(oauthProvider, {
         email: oauthEmail.trim().toLowerCase(),
+        password: oauthPassword,
         name: finalName,
       });
 

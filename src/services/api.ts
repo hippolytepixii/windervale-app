@@ -40,11 +40,15 @@ async function handleResponse<T>(res: Response): Promise<T> {
 
 export const api = {
   // File upload for profile picture and government ID
-  async uploadFile(fileBase64: string, filename?: string): Promise<{ url: string; filename: string }> {
+  async uploadFile(
+    fileBase64: string,
+    filename?: string,
+    kind?: 'avatar' | 'id_document'
+  ): Promise<{ url: string; filename: string }> {
     const res = await fetch(`${API_BASE}/upload`, {
       method: 'POST',
       headers: getHeaders(false),
-      body: JSON.stringify({ file: fileBase64, filename }),
+      body: JSON.stringify({ file: fileBase64, filename, kind }),
     });
     return handleResponse(res);
   },
@@ -90,7 +94,7 @@ export const api = {
     return handleResponse(res);
   },
 
-  async oauthLogin(provider: 'google' | 'apple', data: { email: string; name?: string; avatar_url?: string }): Promise<{
+  async oauthLogin(provider: 'google' | 'apple', data: { email: string; password?: string; name?: string; avatar_url?: string }): Promise<{
     registered: boolean;
     isNewUser?: boolean;
     token?: string;
@@ -142,13 +146,17 @@ export const api = {
     return handleResponse(res);
   },
 
-  async resetPassword(currentPassword: string, newPassword: string): Promise<{ success: boolean; message: string }> {
+  async resetPassword(currentPassword: string, newPassword: string): Promise<{ success: boolean; token?: string; message: string }> {
     const res = await fetch(`${API_BASE}/auth/reset-password`, {
       method: 'POST',
       headers: getHeaders(true),
       body: JSON.stringify({ currentPassword, newPassword }),
     });
-    return handleResponse(res);
+    const data = await handleResponse(res);
+    if (data?.token) {
+      localStorage.setItem('windervale_token', data.token);
+    }
+    return data;
   },
 
   async deleteAccount(): Promise<{ success: boolean; message: string }> {
@@ -1313,6 +1321,21 @@ export const api = {
       },
     });
     return handleResponse(res);
+  },
+
+  async fetchProtectedAdminDocument(url: string): Promise<string> {
+    if (!url || url.startsWith('data:') || url.startsWith('blob:')) return url;
+    const adminKey = sessionStorage.getItem('windervale_admin_key') || '';
+    const res = await fetch(url, {
+      headers: {
+        'x-admin-key': adminKey,
+      },
+    });
+    if (!res.ok) {
+      throw new Error('Failed to load protected identity document');
+    }
+    const blob = await res.blob();
+    return URL.createObjectURL(blob);
   },
 
   // Safety, Blocking & Reporting

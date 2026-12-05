@@ -369,9 +369,31 @@ let approvedEcoNext = false;
 authenticate({ headers: { authorization: `Bearer ${gateToken}` }, originalUrl: '/api/creatives' } as any, resApprovedEco, () => { approvedEcoNext = true; });
 assert(approvedEcoNext && resApprovedEco.statusCode === 200, 'Approved user accesses ecosystem routes normally');
 
-// Cleanup gate test user
+// 26. Hardened Security Regression Checks
+assert(
+  JWT_SECRET !== 'windervale-secret-key-editorial-1990' && JWT_SECRET.length >= 32,
+  'JWT_SECRET uses strong cryptographic key (zero hardcoded default fallback)'
+);
+
+// 26a. Forged admin role claim in JWT cannot bypass DB role & admission gate
+db.prepare(`UPDATE profiles SET approval_status = 'pending' WHERE user_id = ?`).run(gateUserId);
+const forgedAdminToken = jwt.sign({ id: gateUserId, email: gateEmail, name: 'Gate Test User', role: 'admin' }, JWT_SECRET);
+const resForged = createMockResponse();
+let forgedNext = false;
+authenticate({ headers: { authorization: `Bearer ${forgedAdminToken}` }, originalUrl: '/api/projects' } as any, resForged, () => { forgedNext = true; });
+assert(!forgedNext && resForged.statusCode === 403, 'Forged role=admin JWT claim cannot bypass authoritative DB role or admission gate');
+
+// 26b. Database restore strictly blocks path traversal outside BACKUP_DIR
+const traversalRes = restoreFullDatabaseJson('../package.json');
+assert(!traversalRes.success, 'restoreFullDatabaseJson strictly blocks path traversal outside BACKUP_DIR');
+
+// Cleanup gate test user and verify deleted account token is rejected with 401
 db.prepare('DELETE FROM profiles WHERE user_id = ?').run(gateUserId);
 db.prepare('DELETE FROM users WHERE id = ?').run(gateUserId);
+const resDeleted = createMockResponse();
+let deletedNext = false;
+authenticate({ headers: { authorization: `Bearer ${gateToken}` }, originalUrl: '/api/auth/me' } as any, resDeleted, () => { deletedNext = true; });
+assert(!deletedNext && resDeleted.statusCode === 401, 'Deleted user JWT is immediately rejected with 401 Unauthorized');
 
 console.log(`\n================================`);
 console.log(`TEST RESULTS: ${passed} PASSED, ${failed} FAILED`);

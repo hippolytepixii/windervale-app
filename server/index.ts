@@ -19,7 +19,7 @@ import {
   backupFullDatabaseBinary
 } from './db.js';
 import { authenticate, optionalAuthenticate, requireProjectAccess, requireWorkspaceAccess, roleHierarchy, JWT_SECRET, AuthRequest } from './authMiddleware.js';
-import { authRateLimiter, pinRateLimiter, uploadRateLimiter, adminRateLimiter } from './rateLimiter.js';
+import { authRateLimiter, pinRateLimiter, uploadRateLimiter, adminRateLimiter, apiRateLimiter } from './rateLimiter.js';
 import {
   isCloudSyncEnabled,
   scheduleDatabaseCloudSync,
@@ -66,6 +66,7 @@ const PORT = process.env.PORT || 3001;
 
 // Trust reverse proxy (e.g. Render, Cloudflare)
 app.set('trust proxy', 1);
+app.disable('x-powered-by');
 
 // Global Security Headers & HTTPS Enforcement
 app.use((req: Request, res: Response, next) => {
@@ -73,6 +74,7 @@ app.use((req: Request, res: Response, next) => {
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('X-XSS-Protection', '1; mode=block');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 
   const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
   if (process.env.NODE_ENV === 'production' && !isHttps && req.headers.host) {
@@ -86,10 +88,27 @@ app.use((req: Request, res: Response, next) => {
   next();
 });
 
+const ALLOWED_CORS_ORIGINS = new Set([
+  'https://wvlab.tech',
+  'https://www.wvlab.tech',
+  'https://windervale-app.onrender.com',
+  'http://localhost:5173',
+  'http://localhost:3001',
+  'http://127.0.0.1:5173',
+  'http://127.0.0.1:3001',
+]);
+
 app.use(cors({
-  origin: true,
+  origin: (origin, callback) => {
+    // Allow same-origin requests / server-side health checks (no Origin header) and explicit allowlist
+    if (!origin || ALLOWED_CORS_ORIGINS.has(origin)) {
+      return callback(null, true);
+    }
+    return callback(null, false);
+  },
   credentials: true
 }));
+app.use('/api', apiRateLimiter);
 app.use(express.json({ limit: '25mb' }));
 app.use(express.urlencoded({ extended: true, limit: '25mb' }));
 
@@ -130,6 +149,33 @@ const uploadStaticOptions = {
     }
   }
 };
+
+// Strictly protect government ID documents (both new id-doc-* uploads and legacy /uploads/* IDs)
+function isProtectedIdDocument(filename: string): boolean {
+  const safeName = path.basename(filename || '');
+  if (!safeName) return false;
+  if (safeName.startsWith('id-doc-')) return true;
+  try {
+    const match = db
+      .prepare('SELECT user_id FROM profiles WHERE id_document_url = ? LIMIT 1')
+      .get(`/uploads/${safeName}`);
+    return Boolean(match);
+  } catch {
+    return false;
+  }
+}
+
+app.use('/uploads', (req: Request, res: Response, next) => {
+  const safeName = path.basename((req.path || '').replace(/^\/+/, ''));
+  if (isProtectedIdDocument(safeName)) {
+    if (!isAllowedAdminHost(req) || !isValidAdminPasskey(req.headers['x-admin-key'])) {
+      return res.status(403).json({ error: 'Access denied: Identity verification documents are strictly restricted to the curation desk.' });
+    }
+    res.setHeader('Cache-Control', 'no-store, private');
+  }
+  next();
+});
+
 app.use('/uploads', express.static(uploadsDir, uploadStaticOptions));
 if (uploadsDir !== repoUploadsDir && fs.existsSync(repoUploadsDir)) {
   app.use('/uploads', express.static(repoUploadsDir, uploadStaticOptions));
@@ -139,6 +185,12 @@ app.get('/uploads/:filename', async (req: Request, res: Response, next) => {
   if (!isCloudSyncEnabled()) return next();
   const safeName = path.basename(String(req.params.filename || ''));
   if (!safeName || safeName.includes('..')) return next();
+  if (isProtectedIdDocument(safeName)) {
+    if (!isAllowedAdminHost(req) || !isValidAdminPasskey(req.headers['x-admin-key'])) {
+      return res.status(403).json({ error: 'Access denied: Identity verification documents are strictly restricted to the curation desk.' });
+    }
+    res.setHeader('Cache-Control', 'no-store, private');
+  }
   try {
     const buf = await fetchUploadFromCloud(safeName);
     if (!buf) return next();
@@ -202,7 +254,7 @@ function detectAllowedFormatFromMagic(buffer: Buffer): string | null {
 
 app.post('/api/upload', uploadRateLimiter, async (req: Request, res: Response) => {
   try {
-    const { file, filename } = req.body;
+    const { file, filename, kind } = req.body;
     if (!file || typeof file !== 'string') {
       return res.status(400).json({ error: 'No file data provided' });
     }
@@ -231,6 +283,11 @@ app.post('/api/upload', uploadRateLimiter, async (req: Request, res: Response) =
       }
     }
 
+    // Cap decoded file size at 10 MB per uploaded file
+    if (buffer.length > 10 * 1024 * 1024) {
+      return res.status(413).json({ error: 'File exceeds the 10 MB upload size limit.' });
+    }
+
     // Detect authentic format directly from magic bytes (prevents false rejections when filename extension differs)
     const detectedFormat = detectAllowedFormatFromMagic(buffer);
     if (!detectedFormat) {
@@ -243,7 +300,8 @@ app.post('/api/upload', uploadRateLimiter, async (req: Request, res: Response) =
       return res.status(400).json({ error: 'Corrupt or deceptive file content. File header does not match permitted format.' });
     }
 
-    const uniqueName = `doc-${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${ext}`;
+    const prefix = kind === 'id_document' ? 'id-doc' : 'doc';
+    const uniqueName = `${prefix}-${Date.now()}-${crypto.randomBytes(6).toString('hex')}.${ext}`;
     const targetPath = path.join(uploadsDir, uniqueName);
     fs.writeFileSync(targetPath, buffer);
 
@@ -635,14 +693,13 @@ app.post('/api/auth/logout', authenticate, (req: AuthRequest, res: Response) => 
 // -------------------------------------------------------------
 app.post('/api/auth/oauth', authRateLimiter, (req: Request, res: Response) => {
   try {
-    const { provider, email, name, avatar_url } = req.body;
-    if (!email) {
+    const { provider, email, password, name } = req.body;
+    if (!email || typeof email !== 'string') {
       return res.status(400).json({ error: 'Email is required for authentication' });
     }
 
     const cleanEmail = email.toLowerCase().trim();
-    let user = db.prepare('SELECT * FROM users WHERE email = ?').get(cleanEmail) as any;
-    const now = new Date().toISOString();
+    const user = db.prepare('SELECT * FROM users WHERE email = ?').get(cleanEmail) as any;
 
     if (!user) {
       // Practitioner is not registered yet.
@@ -655,6 +712,11 @@ app.post('/api/auth/oauth', authRateLimiter, (req: Request, res: Response) => {
         name: name || '',
         message: 'No registered account found for this email. Please complete the admission application.'
       });
+    }
+
+    // Strict security check: never issue a session JWT for an existing account without verifying credentials
+    if (!password || typeof password !== 'string' || !bcrypt.compareSync(password, user.password_hash)) {
+      return res.status(401).json({ error: 'Invalid email or password. Please verify your Windervale account password.' });
     }
 
     const token = jwt.sign({ id: user.id, email: user.email, name: user.name, role: user.role }, JWT_SECRET, { expiresIn: '7d' });
@@ -823,21 +885,25 @@ app.put('/api/auth/privacy', authenticate, (req: AuthRequest, res: Response) => 
   return res.json({ success: true, message: 'Privacy preferences updated successfully' });
 });
 
-// Verify Email
-app.post('/api/auth/verify-email', authenticate, (req: AuthRequest, res: Response) => {
-  db.prepare('UPDATE users SET email_verified = 1, updated_at = ? WHERE id = ?').run(new Date().toISOString(), req.user!.id);
-  return res.json({ success: true, message: 'Email address verified' });
+// Verify Email (Self-service disabled: verified manually by Curation Desk)
+app.post('/api/auth/verify-email', authenticate, (_req: AuthRequest, res: Response) => {
+  return res.status(403).json({
+    error: 'Email verification is completed by the Windervale Curation Desk during manual review.'
+  });
 });
 
 // Password Reset / Change
-app.post('/api/auth/reset-password', authenticate, (req: AuthRequest, res: Response) => {
+app.post('/api/auth/reset-password', authRateLimiter, authenticate, (req: AuthRequest, res: Response) => {
   const { currentPassword, newPassword } = req.body;
-  if (!newPassword || newPassword.length < 6) {
-    return res.status(400).json({ error: 'New password must be at least 6 characters' });
+  if (!currentPassword || typeof currentPassword !== 'string') {
+    return res.status(400).json({ error: 'Current password is required to change your password' });
+  }
+  if (!newPassword || typeof newPassword !== 'string' || newPassword.length < 8) {
+    return res.status(400).json({ error: 'New password must be at least 8 characters' });
   }
 
-  const user = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.user!.id) as any;
-  if (currentPassword && !bcrypt.compareSync(currentPassword, user.password_hash)) {
+  const user = db.prepare('SELECT id, email, name, role, password_hash FROM users WHERE id = ?').get(req.user!.id) as any;
+  if (!user || !bcrypt.compareSync(currentPassword, user.password_hash)) {
     return res.status(401).json({ error: 'Current password incorrect' });
   }
 
@@ -845,13 +911,47 @@ app.post('/api/auth/reset-password', authenticate, (req: AuthRequest, res: Respo
   const hash = bcrypt.hashSync(newPassword, salt);
   db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').run(hash, new Date().toISOString(), req.user!.id);
 
-  return res.json({ success: true, message: 'Password updated successfully' });
+  // Revoke previous token and issue a fresh token for the active session
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    revokeToken(authHeader.split(' ')[1], req.user!.id);
+  }
+  const freshToken = jwt.sign(
+    { id: user.id, email: user.email, name: user.name, role: user.role },
+    JWT_SECRET,
+    { expiresIn: '7d' }
+  );
+
+  return res.json({ success: true, token: freshToken, message: 'Password updated successfully' });
 });
 
-// Account Deletion Workflow
+// Account Deletion Workflow (Full transactional cleanup + token revocation)
 app.delete('/api/auth/account', authenticate, (req: AuthRequest, res: Response) => {
   const userId = req.user!.id;
-  db.prepare('DELETE FROM users WHERE id = ?').run(userId);
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    revokeToken(authHeader.split(' ')[1], userId);
+  }
+
+  const wipeSelf = db.transaction((uid: string) => {
+    const safeRun = (sql: string, ...args: any[]) => {
+      try { db.prepare(sql).run(...args); } catch {}
+    };
+    safeRun('DELETE FROM legal_acceptances WHERE user_id = ?', uid);
+    safeRun('DELETE FROM notifications WHERE user_id = ?', uid);
+    safeRun('DELETE FROM user_blocks WHERE blocker_id = ? OR blocked_id = ?', uid, uid);
+    safeRun('DELETE FROM user_reports WHERE reporter_id = ? OR reported_id = ?', uid, uid);
+    safeRun('DELETE FROM connections WHERE requester_id = ? OR recipient_id = ?', uid, uid);
+    safeRun('DELETE FROM project_members WHERE user_id = ?', uid);
+    safeRun('DELETE FROM workspace_members WHERE user_id = ?', uid);
+    safeRun('DELETE FROM workspaces WHERE owner_id = ?', uid);
+    safeRun('DELETE FROM profiles WHERE user_id = ?', uid);
+    db.prepare('DELETE FROM users WHERE id = ?').run(uid);
+  });
+
+  wipeSelf(userId);
+  try { backupRegisteredUsers(); } catch {}
+
   return res.json({ success: true, message: 'Your Windervale account and all associated personal data have been completely deleted.' });
 });
 
@@ -884,9 +984,9 @@ app.post('/api/legal/accept', authenticate, (req: AuthRequest, res: Response) =>
 // HUMAN MAP & DISCOVERY
 // -------------------------------------------------------------
 
-app.get('/api/map/creatives', optionalAuthenticate, (req: Request, res: Response) => {
+app.get('/api/map/creatives', authenticate, (req: AuthRequest, res: Response) => {
   const { discipline, location, search } = req.query;
-  const currentUserId = (req as any).user?.id;
+  const currentUserId = req.user?.id;
 
   let currentProfile: any = null;
   if (currentUserId) {
@@ -974,15 +1074,56 @@ app.get('/api/map/creatives', optionalAuthenticate, (req: Request, res: Response
   });
 });
 
-// Single Creative Profile
-app.get('/api/profile/:id', (req: Request, res: Response) => {
+// Single Creative Profile (Strictly authenticated, strips private PII & government IDs)
+app.get('/api/profile/:id', authenticate, (req: AuthRequest, res: Response) => {
   const userId = req.params.id;
+  const viewerId = req.user!.id;
+
+  const isBlocked = db.prepare(`
+    SELECT id FROM user_blocks
+    WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)
+  `).get(viewerId, userId, userId, viewerId);
+  if (isBlocked) {
+    return res.status(404).json({ error: 'Creative not found' });
+  }
+
   const user = db.prepare('SELECT id, name, created_at FROM users WHERE id = ?').get(userId) as any;
   if (!user) {
     return res.status(404).json({ error: 'Creative not found' });
   }
 
-  const profile = db.prepare('SELECT * FROM profiles WHERE user_id = ?').get(userId);
+  const profile = db.prepare(`
+    SELECT user_id, display_name, handle, avatar_url, avatar_public,
+           location, country, latitude, longitude, location_visibility,
+           bio, disciplines, roles_list, practices, interests,
+           selected_works, external_links, availability,
+           collaboration_interests, visibility, approval_status,
+           verification_status, portfolio_url, offerings, updated_at
+    FROM profiles
+    WHERE user_id = ?
+  `).get(userId) as any;
+
+  if (!profile) {
+    return res.status(404).json({ error: 'Creative profile not found' });
+  }
+
+  if (userId !== viewerId && (profile.approval_status !== 'approved' || profile.visibility !== 'public')) {
+    return res.status(404).json({ error: 'Creative not found' });
+  }
+
+  const parsed = parseProfile(profile);
+  if (userId !== viewerId) {
+    if (profile.avatar_public === 0) {
+      parsed.avatar_url = null;
+    }
+    if (profile.location_visibility === 0) {
+      parsed.location = 'Confidential / Decentralized';
+      parsed.country = '';
+      parsed.latitude = null;
+      parsed.longitude = null;
+    }
+  }
+
   const credits = db.prepare(`
     SELECT c.*, p.title as project_title, p.project_type
     FROM credits c
@@ -992,7 +1133,7 @@ app.get('/api/profile/:id', (req: Request, res: Response) => {
 
   return res.json({
     user,
-    profile: parseProfile(profile),
+    profile: parsed,
     credits
   });
 });
@@ -1013,6 +1154,13 @@ function isAllowedAdminHost(req: Request): boolean {
   return host.endsWith('.onrender.com') || host === 'localhost' || host === '127.0.0.1';
 }
 
+function timingSafeStringEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 function isValidAdminPasskey(candidate: unknown): boolean {
   if (typeof candidate !== 'string' || !candidate) return false;
   try {
@@ -1021,14 +1169,14 @@ function isValidAdminPasskey(candidate: unknown): boolean {
       return bcrypt.compareSync(candidate, row.value);
     }
   } catch {}
-  return candidate === WINDERVALE_ADMIN_KEY;
+  return timingSafeStringEqual(candidate, WINDERVALE_ADMIN_KEY);
 }
 
 function verifyAdmin(req: Request, res: Response, next: () => void) {
   if (!isAllowedAdminHost(req)) {
     return res.status(404).json({ error: 'Not found' });
   }
-  const adminKey = req.headers['x-admin-key'] || req.query.adminKey;
+  const adminKey = req.headers['x-admin-key'];
   if (isValidAdminPasskey(adminKey)) {
     return next();
   }
@@ -1333,6 +1481,9 @@ app.post('/api/connections', authenticate, (req: AuthRequest, res: Response) => 
 app.put('/api/connections/:id', authenticate, (req: AuthRequest, res: Response) => {
   const { status } = req.body;
   const connId = req.params.id;
+  if (!['pending', 'accepted', 'declined'].includes(status)) {
+    return res.status(400).json({ error: 'Invalid connection status' });
+  }
 
   const conn = db.prepare('SELECT * FROM connections WHERE id = ?').get(connId) as any;
   if (!conn) {
@@ -4710,26 +4861,37 @@ app.put('/api/notifications/:id/read', authenticate, (req: AuthRequest, res: Res
 // GLOBAL SEARCH
 // -------------------------------------------------------------
 
-app.get('/api/search', optionalAuthenticate, (req: Request, res: Response) => {
+app.get('/api/search', authenticate, (req: AuthRequest, res: Response) => {
   const q = (req.query.q as string || '').toLowerCase().trim();
+  const userId = req.user!.id;
   if (!q) {
     return res.json({ creatives: [], projects: [], library: [], fund: [] });
   }
 
   const creatives = db.prepare(`
-    SELECT u.id, u.name, p.handle, p.avatar_url, p.disciplines, p.location
+    SELECT u.id, u.name, p.handle, p.avatar_url, p.avatar_public, p.disciplines, p.location, p.location_visibility
     FROM users u
     JOIN profiles p ON p.user_id = u.id
-    WHERE (u.name LIKE ? OR p.location LIKE ? OR p.bio LIKE ?) AND p.visibility = 'public'
+    WHERE (u.name LIKE ? OR p.location LIKE ? OR p.bio LIKE ?)
+      AND p.visibility = 'public'
+      AND p.approval_status = 'approved'
+      AND u.id NOT IN (
+        SELECT blocked_id FROM user_blocks WHERE blocker_id = ?
+        UNION
+        SELECT blocker_id FROM user_blocks WHERE blocked_id = ?
+      )
     LIMIT 5
-  `).all(`%${q}%`, `%${q}%`, `%${q}%`) as any[];
+  `).all(`%${q}%`, `%${q}%`, `%${q}%`, userId, userId) as any[];
 
   const projects = db.prepare(`
-    SELECT id, title, project_type, status, cover_image, description
-    FROM projects
-    WHERE (title LIKE ? OR description LIKE ?)
+    SELECT DISTINCT p.id, p.title, p.project_type, p.status, p.cover_image, p.description
+    FROM projects p
+    LEFT JOIN project_members pm ON pm.project_id = p.id AND pm.user_id = ?
+    LEFT JOIN workspace_members wm ON wm.workspace_id = p.workspace_id AND wm.user_id = ?
+    WHERE (p.title LIKE ? OR p.description LIKE ?)
+      AND (p.visibility = 'public' OR p.created_by = ? OR pm.user_id IS NOT NULL OR wm.user_id IS NOT NULL)
     LIMIT 5
-  `).all(`%${q}%`, `%${q}%`);
+  `).all(userId, userId, `%${q}%`, `%${q}%`, userId);
 
   const library = db.prepare(`
     SELECT id, title, subtitle, author_name, category, reading_time
@@ -4746,7 +4908,14 @@ app.get('/api/search', optionalAuthenticate, (req: Request, res: Response) => {
   `).all(`%${q}%`, `%${q}%`);
 
   return res.json({
-    creatives: creatives.map(c => ({ ...c, disciplines: safeParseJson(c.disciplines, []) })),
+    creatives: creatives.map(c => ({
+      id: c.id,
+      name: c.name,
+      handle: c.handle,
+      avatar_url: c.avatar_public === 0 ? null : c.avatar_url,
+      location: c.location_visibility === 0 ? 'Confidential / Decentralized' : c.location,
+      disciplines: safeParseJson(c.disciplines, [])
+    })),
     projects,
     library,
     fund
@@ -5049,15 +5218,15 @@ function requireAdmin(req: Request, res: Response, next: () => void) {
   if (!isAllowedAdminHost(req)) {
     return res.status(404).json({ error: 'Not found' });
   }
-  const key = req.headers['x-admin-key'] || req.body?.adminKey || req.query?.adminKey;
+  const key = req.headers['x-admin-key'];
   if (!isValidAdminPasskey(key)) {
     return res.status(401).json({ error: 'Unauthorized: Invalid administrative curation passkey' });
   }
   next();
 }
 
-// Verify admin passkey (supports /api/admin/verify and /api/admin/verify-key)
-const handleAdminVerify = (req: Request, res: Response) => {
+// Verify admin passkey alias (/api/admin/verify-key; /api/admin/verify is registered above with adminRateLimiter)
+app.post('/api/admin/verify-key', adminRateLimiter, (req: Request, res: Response) => {
   if (!isAllowedAdminHost(req)) {
     return res.status(404).json({ error: 'Not found' });
   }
@@ -5066,9 +5235,7 @@ const handleAdminVerify = (req: Request, res: Response) => {
     return res.json({ success: true, valid: true, message: 'Administrative access granted' });
   }
   return res.status(401).json({ error: 'Invalid administrative passkey', valid: false });
-};
-app.post('/api/admin/verify', handleAdminVerify);
-app.post('/api/admin/verify-key', handleAdminVerify);
+});
 
 // View all applications with filtering and search
 app.get('/api/admin/applications', requireAdmin, (req: Request, res: Response) => {
@@ -5171,105 +5338,6 @@ app.get('/api/admin/applications', requireAdmin, (req: Request, res: Response) =
   }
 });
 
-// Legacy / compatibility alias for pending users
-app.get('/api/admin/pending-users', requireAdmin, (req: Request, res: Response) => {
-  try {
-    const rows = db.prepare(`
-      SELECT 
-        u.id as user_id,
-        u.email,
-        u.name,
-        u.created_at as registered_at,
-        p.*
-      FROM users u
-      LEFT JOIN profiles p ON u.id = p.user_id
-      WHERE p.approval_status = 'pending'
-      ORDER BY u.created_at DESC
-    `).all() as any[];
-
-    const pending = rows.map(r => parseProfile(r));
-    return res.json({ pending });
-  } catch (err: any) {
-    console.error('Error fetching pending users:', err);
-    return res.status(500).json({ error: 'Failed to retrieve pending users' });
-  }
-});
-
-// Approve applicant
-app.post('/api/admin/approve-user', requireAdmin, (req: Request, res: Response) => {
-  try {
-    const { userId } = req.body;
-    if (!userId) {
-      return res.status(400).json({ error: 'userId is required' });
-    }
-
-    const now = new Date().toISOString();
-    const update = db.prepare(`
-      UPDATE profiles
-      SET 
-        approval_status = 'approved',
-        verification_status = 'verified',
-        id_verification_status = 'verified',
-        reviewed_at = ?,
-        reviewed_by = 'Curation Desk',
-        updated_at = ?
-      WHERE user_id = ?
-    `);
-
-    const result = update.run(now, now, userId);
-    if (result.changes === 0) {
-      return res.status(404).json({ error: 'User profile not found' });
-    }
-
-    db.prepare('UPDATE users SET email_verified = 1, updated_at = ? WHERE id = ?').run(now, userId);
-
-    try { backupRegisteredUsers(); } catch {}
-
-    return res.json({
-      success: true,
-      message: 'Applicant successfully approved and monograph verified for the Human Map.'
-    });
-  } catch (err: any) {
-    console.error('Error approving user:', err);
-    return res.status(500).json({ error: 'Failed to approve applicant' });
-  }
-});
-
-// Reject applicant
-app.post('/api/admin/reject-user', requireAdmin, (req: Request, res: Response) => {
-  try {
-    const { userId, reason } = req.body;
-    if (!userId) {
-      return res.status(400).json({ error: 'userId is required' });
-    }
-
-    const now = new Date().toISOString();
-    const update = db.prepare(`
-      UPDATE profiles
-      SET 
-        approval_status = 'rejected',
-        rejection_reason = ?,
-        reviewed_at = ?,
-        reviewed_by = 'Curation Desk',
-        updated_at = ?
-      WHERE user_id = ?
-    `);
-
-    const result = update.run(reason || 'Does not currently meet curation criteria', now, now, userId);
-    if (result.changes === 0) {
-      return res.status(404).json({ error: 'User profile not found' });
-    }
-
-    return res.json({
-      success: true,
-      message: 'Applicant status updated to rejected.'
-    });
-  } catch (err: any) {
-    console.error('Error rejecting user:', err);
-    return res.status(500).json({ error: 'Failed to update applicant status' });
-  }
-});
-
 // Application Stats
 app.get('/api/admin/stats', requireAdmin, (req: Request, res: Response) => {
   try {
@@ -5295,7 +5363,7 @@ app.get('/api/admin/stats', requireAdmin, (req: Request, res: Response) => {
 });
 
 // Export applications to CSV
-app.get('/api/admin/export', requireAdmin, (req: Request, res: Response) => {
+app.get('/api/admin/export', adminRateLimiter, requireAdmin, (req: Request, res: Response) => {
   try {
     const rows = db.prepare(`
       SELECT 

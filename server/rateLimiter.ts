@@ -95,3 +95,10 @@ export const adminRateLimiter = createRateLimiter({
   maxRequests: 25,
   message: 'Too many administrative requests. Access temporarily paused.'
 });
+
+// 5. General API Limiter: 300 requests per 15 minutes per IP (prevents scraping/flooding)
+export const apiRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 300,
+  message: 'Request limit reached. Please pause briefly and try again.'
+});

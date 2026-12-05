@@ -9,7 +9,7 @@ interface AuthContextType {
   legalAcceptances: LegalAcceptance[];
   isLoading: boolean;
   login: (email: string, pass: string) => Promise<void>;
-  oauthLogin: (provider: 'google' | 'apple', data: { email: string; name?: string; avatar_url?: string }) => Promise<{ isNewUser: boolean; email?: string; name?: string; message?: string }>;
+  oauthLogin: (provider: 'google' | 'apple', data: { email: string; password?: string; name?: string; avatar_url?: string }) => Promise<{ isNewUser: boolean; email?: string; name?: string; message?: string }>;
   register: (data: any) => Promise<void>;
   logout: () => void;
   refreshProfile: () => Promise<Profile | null>;
@@ -62,7 +62,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setLegalAcceptances(data.legal_acceptances || []);
   };
 
-  const oauthLogin = async (provider: 'google' | 'apple', authData: { email: string; name?: string; avatar_url?: string }): Promise<{ isNewUser: boolean; email?: string; name?: string; message?: string }> => {
+  const oauthLogin = async (provider: 'google' | 'apple', authData: { email: string; password?: string; name?: string; avatar_url?: string }): Promise<{ isNewUser: boolean; email?: string; name?: string; message?: string }> => {
     const data = await api.oauthLogin(provider, authData);
     if (data.isNewUser || data.registered === false) {
       return {
