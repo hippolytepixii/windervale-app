@@ -21,13 +21,24 @@ if (!fs.existsSync(serverPath)) {
   process.exit(1);
 }
 
+function normalizeGithubRepo(raw) {
+  let s = (raw || '').trim();
+  s = s.replace(/^https?:\/\/(www\.)?github\.com\//i, '');
+  s = s.replace(/\.git$/i, '');
+  s = s.replace(/^\/+|\/+$/g, '');
+  s = s.replace(/\s+/g, '');
+  return s;
+}
+
 // Restore SQLite database from private GitHub storage before starting server (for $0/mo Render Free persistence)
 async function restoreDatabaseFromCloudIfConfigured() {
   const token = (process.env.GITHUB_STORAGE_TOKEN || process.env.PERSISTENCE_GITHUB_TOKEN || '').trim();
-  const repo = (process.env.GITHUB_STORAGE_REPO || process.env.PERSISTENCE_GITHUB_REPO || '').trim();
+  const repo = normalizeGithubRepo(process.env.GITHUB_STORAGE_REPO || process.env.PERSISTENCE_GITHUB_REPO || '');
   const branch = (process.env.GITHUB_STORAGE_BRANCH || 'main').trim();
 
   if (!token || !repo || !repo.includes('/')) {
+    console.log(`[WINDERVALE CLOUD SYNC] Disabled (hasToken=${Boolean(token)}, repo="${repo}")`);
+    process.env.WINDERVALE_CLOUD_RESTORE_STATUS = `disabled:hasToken=${Boolean(token)},repo=${repo || 'missing'}`;
     return;
   }
 
@@ -57,11 +68,14 @@ async function restoreDatabaseFromCloudIfConfigured() {
 
     if (res.status === 404) {
       console.log('[WINDERVALE CLOUD SYNC] No snapshot in cloud yet (fresh start). First write will create one automatically.');
+      process.env.WINDERVALE_CLOUD_RESTORE_STATUS = 'http_404_not_found';
       return;
     }
 
     if (!res.ok) {
-      console.error(`[WINDERVALE CLOUD SYNC] Failed to fetch snapshot (HTTP ${res.status}). Starting with local DB.`);
+      const errTxt = await res.text().catch(() => '');
+      console.error(`[WINDERVALE CLOUD SYNC] Failed to fetch snapshot (HTTP ${res.status}): ${errTxt.slice(0, 160)}`);
+      process.env.WINDERVALE_CLOUD_RESTORE_STATUS = `http_${res.status}:${errTxt.slice(0, 100)}`;
       return;
     }
 
@@ -75,8 +89,10 @@ async function restoreDatabaseFromCloudIfConfigured() {
     }
 
     fs.writeFileSync(targetDbPath, dbBuffer);
+    process.env.WINDERVALE_CLOUD_RESTORE_STATUS = `restored_${Math.round(dbBuffer.length / 1024)}KB`;
     console.log(`[WINDERVALE CLOUD SYNC] Restored live database from cloud (${Math.round(dbBuffer.length / 1024)} KB -> ${targetDbPath})`);
   } catch (err) {
+    process.env.WINDERVALE_CLOUD_RESTORE_STATUS = `error:${String(err?.message || err).slice(0, 100)}`;
     console.error('[WINDERVALE CLOUD SYNC] Error restoring database from cloud:', err);
   }
 }

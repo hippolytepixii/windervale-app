@@ -3,12 +3,31 @@ import path from 'path';
 import zlib from 'zlib';
 import { db, dbPath } from './db.js';
 
+function normalizeGithubRepo(raw: string): string {
+  let s = (raw || '').trim();
+  s = s.replace(/^https?:\/\/(www\.)?github\.com\//i, '');
+  s = s.replace(/\.git$/i, '');
+  s = s.replace(/^\/+|\/+$/g, '');
+  s = s.replace(/\s+/g, '');
+  return s;
+}
+
 const GITHUB_TOKEN = (process.env.GITHUB_STORAGE_TOKEN || process.env.PERSISTENCE_GITHUB_TOKEN || '').trim();
-const GITHUB_REPO = (process.env.GITHUB_STORAGE_REPO || process.env.PERSISTENCE_GITHUB_REPO || '').trim();
+const GITHUB_REPO = normalizeGithubRepo(process.env.GITHUB_STORAGE_REPO || process.env.PERSISTENCE_GITHUB_REPO || '');
 const GITHUB_BRANCH = (process.env.GITHUB_STORAGE_BRANCH || 'main').trim();
 
 export function isCloudSyncEnabled(): boolean {
   return Boolean(GITHUB_TOKEN && GITHUB_REPO && GITHUB_REPO.includes('/'));
+}
+
+export function getCloudSyncDiagnostics() {
+  return {
+    enabled: isCloudSyncEnabled(),
+    has_token: Boolean(GITHUB_TOKEN),
+    repo: GITHUB_REPO || null,
+    branch: GITHUB_BRANCH,
+    restore_status: process.env.WINDERVALE_CLOUD_RESTORE_STATUS || 'not_run',
+  };
 }
 
 function githubHeaders(extra: Record<string, string> = {}): Record<string, string> {

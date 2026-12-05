@@ -22,6 +22,7 @@ import { authenticate, optionalAuthenticate, requireProjectAccess, requireWorksp
 import { authRateLimiter, pinRateLimiter, uploadRateLimiter, adminRateLimiter, apiRateLimiter } from './rateLimiter.js';
 import {
   isCloudSyncEnabled,
+  getCloudSyncDiagnostics,
   scheduleDatabaseCloudSync,
   flushDatabaseCloudSync,
   uploadFileToCloud,
@@ -5354,7 +5355,8 @@ app.get('/api/admin/stats', requireAdmin, (req: Request, res: Response) => {
         approved,
         rejected,
         total_projects: totalProjects
-      }
+      },
+      cloud_sync: getCloudSyncDiagnostics()
     });
   } catch (err: any) {
     console.error('Error fetching admin stats:', err);
