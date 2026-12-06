@@ -66,6 +66,15 @@ export const AdminCurationDesk: React.FC<AdminCurationDeskProps> = ({
   // Clean inline permanent delete confirmation modal
   const [deleteModalUser, setDeleteModalUser] = useState<any | null>(null);
 
+  // Admin one-time password reset code modal
+  const [issuedResetInfo, setIssuedResetInfo] = useState<{
+    code: string;
+    email: string;
+    name: string;
+    expires_at: string;
+  } | null>(null);
+  const [copiedResetCode, setCopiedResetCode] = useState(false);
+
   // Lightbox for ID document or avatar preview
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
   const [protectedIdBlobUrl, setProtectedIdBlobUrl] = useState<string | null>(null);
@@ -330,6 +339,29 @@ export const AdminCurationDesk: React.FC<AdminCurationDeskProps> = ({
       if (onActionCompleted) onActionCompleted();
     } catch (err: any) {
       alert(err.message || 'Permanent deletion failed');
+    } finally {
+      setActionUserId(null);
+    }
+  };
+
+  const handleIssueResetCode = async (applicant: any) => {
+    setActionUserId(applicant.user_id);
+    setCopiedResetCode(false);
+    try {
+      const res = await api.generateAdminResetCode(applicant.user_id);
+      setIssuedResetInfo({
+        code: res.reset_code,
+        email: res.email,
+        name: res.name,
+        expires_at: res.expires_at,
+      });
+      setApplications((prev) =>
+        prev.map((app) =>
+          app.user_id === applicant.user_id ? { ...app, pending_reset_request: null } : app
+        )
+      );
+    } catch (err: any) {
+      alert(err.message || 'Failed to issue password reset code');
     } finally {
       setActionUserId(null);
     }
@@ -807,6 +839,22 @@ export const AdminCurationDesk: React.FC<AdminCurationDeskProps> = ({
                   )}
 
                   <button
+                    onClick={() => handleIssueResetCode(selectedApplicant)}
+                    disabled={actionUserId === selectedApplicant.user_id}
+                    className={`px-3.5 py-2.5 border-[2px] border-black font-mono text-xs font-bold uppercase flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50 ${
+                      selectedApplicant.pending_reset_request
+                        ? 'bg-[#b45309] text-white hover:bg-black'
+                        : 'bg-white text-black hover:bg-black hover:text-white'
+                    }`}
+                    title="Generate a one-time 24h password recovery code for this user"
+                  >
+                    <KeyRound className="w-4 h-4" />
+                    <span>
+                      {selectedApplicant.pending_reset_request ? 'Reset Requested' : 'Reset Code'}
+                    </span>
+                  </button>
+
+                  <button
                     onClick={() => setDeleteModalUser(selectedApplicant)}
                     disabled={actionUserId === selectedApplicant.user_id}
                     className="px-3.5 py-2.5 border-[2px] border-[#722F37] bg-white hover:bg-[#722F37] hover:text-white text-[#722F37] font-mono text-xs font-bold uppercase flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50"
@@ -1228,6 +1276,67 @@ export const AdminCurationDesk: React.FC<AdminCurationDeskProps> = ({
                 </div>
               </form>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* ISSUED ONE-TIME PASSWORD RESET CODE MODAL */}
+      {issuedResetInfo && (
+        <div
+          onClick={() => setIssuedResetInfo(null)}
+          className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-white border-[2.5px] border-black shadow-[6px_6px_0px_#000] p-6 space-y-4"
+          >
+            <div className="flex items-center justify-between border-b-2 border-black pb-3">
+              <div className="flex items-center gap-2">
+                <KeyRound className="w-4 h-4 text-black" />
+                <h3 className="font-fun font-bold text-lg text-black">
+                  One-Time Recovery Code
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIssuedResetInfo(null)}
+                className="p-1 text-black/60 hover:text-black cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="font-mono text-xs text-black/80 leading-relaxed">
+              Send this one-time code to <strong>{issuedResetInfo.name}</strong> ({issuedResetInfo.email}). They can enter it under <strong>Forgot Password &rarr; Have Reset Code</strong> at <strong>wvlab.tech</strong> (valid for 24 hours, single use).
+            </p>
+
+            <div className="p-4 bg-[#fbf6f0] border-[2px] border-black flex items-center justify-between gap-3">
+              <code className="font-mono font-bold text-lg tracking-widest text-black select-all">
+                {issuedResetInfo.code}
+              </code>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(issuedResetInfo.code);
+                  setCopiedResetCode(true);
+                  setTimeout(() => setCopiedResetCode(false), 2000);
+                }}
+                className="px-3 py-1.5 bg-black hover:bg-[#1F6E43] text-white font-mono text-xs font-bold uppercase flex items-center gap-1.5 cursor-pointer"
+              >
+                {copiedResetCode ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedResetCode ? 'Copied' : 'Copy'}</span>
+              </button>
+            </div>
+
+            <div className="flex justify-end pt-2 border-t border-black/15">
+              <button
+                type="button"
+                onClick={() => setIssuedResetInfo(null)}
+                className="px-4 py-2 border-[2px] border-black bg-black text-white font-mono text-xs font-bold uppercase hover:bg-[#722F37] cursor-pointer"
+              >
+                Done
+              </button>
+            </div>
           </div>
         </div>
       )}

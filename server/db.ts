@@ -786,6 +786,20 @@ export function initializeDatabase() {
       value TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+
+    -- 20. Secure One-Time Password Recovery Requests
+    CREATE TABLE IF NOT EXISTS password_reset_requests (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      email TEXT NOT NULL,
+      provider TEXT DEFAULT 'email', -- 'email', 'google', 'apple'
+      status TEXT DEFAULT 'requested', -- 'requested', 'code_issued', 'completed', 'expired'
+      reset_code_hash TEXT,
+      expires_at TEXT,
+      created_at TEXT NOT NULL,
+      resolved_at TEXT,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
   `);
 
   // Safe incremental migrations for existing databases

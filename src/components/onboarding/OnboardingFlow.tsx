@@ -56,6 +56,18 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
   const [oauthError, setOauthError] = useState<string | null>(null);
   const [applicationNotice, setApplicationNotice] = useState<string | null>(null);
 
+  // Password & Account Recovery Modal State (Email, Google, Apple)
+  const [recoveryModalOpen, setRecoveryModalOpen] = useState(false);
+  const [recoveryProvider, setRecoveryProvider] = useState<'email' | 'google' | 'apple'>('email');
+  const [recoveryTab, setRecoveryTab] = useState<'request' | 'redeem'>('request');
+  const [recoveryEmail, setRecoveryEmail] = useState('');
+  const [recoveryCode, setRecoveryCode] = useState('');
+  const [recoveryNewPassword, setRecoveryNewPassword] = useState('');
+  const [showRecoveryPassword, setShowRecoveryPassword] = useState(false);
+  const [recoveryLoading, setRecoveryLoading] = useState(false);
+  const [recoveryError, setRecoveryError] = useState<string | null>(null);
+  const [recoverySuccess, setRecoverySuccess] = useState<string | null>(null);
+
   // Existing Account Detection Notice
   const [existingAccountNotice, setExistingAccountNotice] = useState<{ name: string; status: string } | null>(null);
   const [checkingEmail, setCheckingEmail] = useState(false);
@@ -598,6 +610,75 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
     setOauthError(null);
     setOauthLoading(false);
     setOauthModalOpen(true);
+  };
+
+  const handleOpenRecovery = (provider: 'email' | 'google' | 'apple', prefillEmail?: string) => {
+    setOauthModalOpen(false);
+    setRecoveryProvider(provider);
+    setRecoveryTab('request');
+    setRecoveryEmail((prefillEmail || oauthEmail || loginEmail || email || '').trim());
+    setRecoveryCode('');
+    setRecoveryNewPassword('');
+    setShowRecoveryPassword(false);
+    setRecoveryError(null);
+    setRecoverySuccess(null);
+    setRecoveryLoading(false);
+    setRecoveryModalOpen(true);
+  };
+
+  const handleRequestPasswordRecovery = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanEmail = recoveryEmail.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setRecoveryError('Please enter a valid email address.');
+      return;
+    }
+    setRecoveryLoading(true);
+    setRecoveryError(null);
+    setRecoverySuccess(null);
+    try {
+      const res = await api.requestPasswordReset(cleanEmail, recoveryProvider);
+      setRecoverySuccess(res.message);
+    } catch (err: any) {
+      setRecoveryError(err.message || 'Unable to submit recovery request right now.');
+    } finally {
+      setRecoveryLoading(false);
+    }
+  };
+
+  const handleCompletePasswordRecovery = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanEmail = recoveryEmail.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setRecoveryError('Please enter your account email address.');
+      return;
+    }
+    if (!recoveryCode.trim()) {
+      setRecoveryError('Please enter the recovery code from Windervale.');
+      return;
+    }
+    if (recoveryNewPassword.length < 8) {
+      setRecoveryError('New password must be at least 8 characters long.');
+      return;
+    }
+    setRecoveryLoading(true);
+    setRecoveryError(null);
+    setRecoverySuccess(null);
+    try {
+      const res = await api.completePasswordReset(cleanEmail, recoveryCode.trim(), recoveryNewPassword);
+      setRecoverySuccess(res.message || 'Password updated! You can now sign in.');
+      setLoginEmail(cleanEmail);
+      setLoginPassword('');
+      setTimeout(() => {
+        setRecoveryModalOpen(false);
+        setStep('login');
+        setApplicationNotice('Password updated successfully. Please sign in with your new password below.');
+      }, 1400);
+    } catch (err: any) {
+      setRecoveryError(err.message || 'Invalid or expired recovery code.');
+    } finally {
+      setRecoveryLoading(false);
+    }
   };
 
   const handleGoogleEmailNext = (e: React.FormEvent) => {
@@ -1635,9 +1716,18 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
               </div>
 
               <div>
-                <label className="block font-arthouse text-[10px] font-bold uppercase tracking-wider text-black mb-1">
-                  Password
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block font-arthouse text-[10px] font-bold uppercase tracking-wider text-black">
+                    Password
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenRecovery('email', loginEmail)}
+                    className="font-mono text-[10px] font-bold uppercase text-black/70 hover:text-black underline cursor-pointer"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
                 <input
                   type="password"
                   required
@@ -1731,6 +1821,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
 
                     <button
                       type="button"
+                      onClick={() => handleOpenRecovery('google', oauthEmail)}
                       className="text-xs font-medium text-[#0b57d0] hover:underline block pt-1 cursor-pointer"
                     >
                       Forgot email?
@@ -1823,6 +1914,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
 
                     <button
                       type="button"
+                      onClick={() => handleOpenRecovery('google', oauthEmail)}
                       className="text-xs font-medium text-[#0b57d0] hover:underline block pt-2 cursor-pointer"
                     >
                       Forgot password?
@@ -1922,8 +2014,12 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
                       />
                       <span>Keep me signed in</span>
                     </label>
-                    <button type="button" className="text-blue-600 hover:underline cursor-pointer">
-                      Forgot Apple ID?
+                    <button
+                      type="button"
+                      onClick={() => handleOpenRecovery('apple', oauthEmail)}
+                      className="text-blue-600 hover:underline cursor-pointer"
+                    >
+                      Forgot Apple ID or password?
                     </button>
                   </div>
 
@@ -1951,6 +2047,252 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
                 </form>
               </div>
             )}
+          </div>
+        )}
+
+        {/* PASSWORD & ACCOUNT RECOVERY MODAL (Email, Google, Apple) */}
+        {recoveryModalOpen && (
+          <div
+            onClick={() => setRecoveryModalOpen(false)}
+            className="fixed inset-0 z-[99999] bg-black/65 backdrop-blur-xs flex items-center justify-center p-4"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md bg-white border-[2.5px] border-black p-6 sm:p-7 space-y-5 text-left text-black shadow-[6px_6px_0px_#000] animate-editorial-fade"
+            >
+              <div className="flex items-center justify-between border-b-[2px] border-black pb-3">
+                <div>
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-black/60 block">
+                    {recoveryProvider === 'google'
+                      ? 'GOOGLE / WINDERVALE RECOVERY'
+                      : recoveryProvider === 'apple'
+                        ? 'APPLE ID / WINDERVALE RECOVERY'
+                        : 'WINDERVALE ACCOUNT RECOVERY'}
+                  </span>
+                  <h3 className="font-fun font-bold text-xl text-black lowercase leading-tight">
+                    reset your password
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setRecoveryModalOpen(false)}
+                  className="p-1 text-black/60 hover:text-black cursor-pointer"
+                  aria-label="Close"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Mode Switch Tabs */}
+              <div className="grid grid-cols-2 border-[2px] border-black font-mono text-[11px] font-bold uppercase">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRecoveryTab('request');
+                    setRecoveryError(null);
+                  }}
+                  className={`py-2 px-2 cursor-pointer transition-colors ${
+                    recoveryTab === 'request'
+                      ? 'bg-black text-white'
+                      : 'bg-[#fbf6f0] text-black hover:bg-black/10'
+                  }`}
+                >
+                  1. Request Code
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRecoveryTab('redeem');
+                    setRecoveryError(null);
+                  }}
+                  className={`py-2 px-2 border-l-[2px] border-black cursor-pointer transition-colors ${
+                    recoveryTab === 'redeem'
+                      ? 'bg-black text-white'
+                      : 'bg-[#fbf6f0] text-black hover:bg-black/10'
+                  }`}
+                >
+                  2. Have Reset Code
+                </button>
+              </div>
+
+              {recoveryError && (
+                <div className="p-3 bg-[#722F37] text-white border border-black font-mono text-xs flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{recoveryError}</span>
+                </div>
+              )}
+
+              {recoverySuccess && (
+                <div className="p-3 bg-[#1F6E43]/10 border-[1.5px] border-[#1F6E43] text-[#1F6E43] font-mono text-xs leading-relaxed">
+                  {recoverySuccess}
+                </div>
+              )}
+
+              {recoveryTab === 'request' ? (
+                <form onSubmit={handleRequestPasswordRecovery} className="space-y-4">
+                  <p className="font-mono text-xs text-black/75 leading-relaxed">
+                    Enter the email address you registered with on Windervale. Our curation desk will send you a secure one-time recovery code to reset your Windervale password.
+                  </p>
+
+                  <div>
+                    <label className="block font-arthouse text-[10px] font-bold uppercase tracking-wider text-black mb-1">
+                      Registered Email Address
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      autoFocus
+                      value={recoveryEmail}
+                      onChange={(e) => {
+                        setRecoveryEmail(e.target.value);
+                        setRecoveryError(null);
+                      }}
+                      placeholder="you@domain.com"
+                      className="w-full bg-[#fbf6f0] border-[2px] border-black px-3 py-2.5 text-sm text-black focus:outline-none focus:bg-white"
+                    />
+                  </div>
+
+                  {recoveryProvider === 'google' && (
+                    <div className="p-3 bg-[#fbf6f0] border border-black/25 font-mono text-[11px] text-black/80 space-y-1">
+                      <span className="font-bold block uppercase text-[10px]">Need help with your Google account itself?</span>
+                      <div className="flex flex-wrap gap-3 pt-0.5">
+                        <a
+                          href="https://accounts.google.com/signin/recovery"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[#0b57d0] underline font-bold"
+                        >
+                          Google Password Recovery &rarr;
+                        </a>
+                        <a
+                          href="https://accounts.google.com/signin/usernamerecovery"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[#0b57d0] underline font-bold"
+                        >
+                          Find Google Email &rarr;
+                        </a>
+                      </div>
+                    </div>
+                  )}
+
+                  {recoveryProvider === 'apple' && (
+                    <div className="p-3 bg-[#fbf6f0] border border-black/25 font-mono text-[11px] text-black/80 space-y-1">
+                      <span className="font-bold block uppercase text-[10px]">Need help with your Apple ID itself?</span>
+                      <a
+                        href="https://iforgot.apple.com"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[#0b57d0] underline font-bold inline-block pt-0.5"
+                      >
+                        Apple ID Recovery (iforgot.apple.com) &rarr;
+                      </a>
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-black/15">
+                    <button
+                      type="button"
+                      onClick={() => setRecoveryModalOpen(false)}
+                      className="px-4 py-2 border-[2px] border-black bg-white text-black font-mono text-xs font-bold uppercase hover:bg-[#fbf6f0] cursor-pointer"
+                    >
+                      Close
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={recoveryLoading || !recoveryEmail.trim()}
+                      className="px-5 py-2 border-[2px] border-black bg-black hover:bg-[#722F37] text-white font-mono text-xs font-bold uppercase cursor-pointer transition-colors disabled:opacity-50"
+                    >
+                      {recoveryLoading ? 'Submitting...' : 'Request Reset Code'}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <form onSubmit={handleCompletePasswordRecovery} className="space-y-3.5">
+                  <p className="font-mono text-xs text-black/75 leading-relaxed">
+                    Enter the one-time code sent by Windervale (e.g. <code className="font-bold">WV-XXXX-XXXX</code>) and choose a new password (minimum 8 characters).
+                  </p>
+
+                  <div>
+                    <label className="block font-arthouse text-[10px] font-bold uppercase tracking-wider text-black mb-1">
+                      Account Email
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={recoveryEmail}
+                      onChange={(e) => {
+                        setRecoveryEmail(e.target.value);
+                        setRecoveryError(null);
+                      }}
+                      placeholder="you@domain.com"
+                      className="w-full bg-[#fbf6f0] border-[2px] border-black px-3 py-2 text-sm text-black focus:outline-none focus:bg-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-arthouse text-[10px] font-bold uppercase tracking-wider text-black mb-1">
+                      One-Time Recovery Code
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={recoveryCode}
+                      onChange={(e) => {
+                        setRecoveryCode(e.target.value.toUpperCase());
+                        setRecoveryError(null);
+                      }}
+                      placeholder="WV-XXXX-XXXX"
+                      className="w-full bg-[#fbf6f0] border-[2px] border-black px-3 py-2 font-mono text-sm uppercase tracking-wider text-black focus:outline-none focus:bg-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-arthouse text-[10px] font-bold uppercase tracking-wider text-black mb-1">
+                      New Password (min 8 chars)
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showRecoveryPassword ? 'text' : 'password'}
+                        required
+                        minLength={8}
+                        value={recoveryNewPassword}
+                        onChange={(e) => {
+                          setRecoveryNewPassword(e.target.value);
+                          setRecoveryError(null);
+                        }}
+                        placeholder="Enter new password"
+                        className="w-full bg-[#fbf6f0] border-[2px] border-black px-3 py-2 pr-10 text-sm text-black focus:outline-none focus:bg-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowRecoveryPassword(!showRecoveryPassword)}
+                        className="absolute right-3 top-2.5 text-black/50 hover:text-black cursor-pointer"
+                      >
+                        {showRecoveryPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-black/15">
+                    <button
+                      type="button"
+                      onClick={() => setRecoveryModalOpen(false)}
+                      className="px-4 py-2 border-[2px] border-black bg-white text-black font-mono text-xs font-bold uppercase hover:bg-[#fbf6f0] cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={recoveryLoading || !recoveryEmail.trim() || !recoveryCode.trim() || recoveryNewPassword.length < 8}
+                      className="px-5 py-2 border-[2px] border-black bg-black hover:bg-[#1F6E43] text-white font-mono text-xs font-bold uppercase cursor-pointer transition-colors disabled:opacity-50"
+                    >
+                      {recoveryLoading ? 'Updating...' : 'Set New Password'}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
           </div>
         )}
       </div>

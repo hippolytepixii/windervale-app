@@ -736,6 +736,89 @@ app.post('/api/auth/oauth', authRateLimiter, (req: Request, res: Response) => {
   }
 });
 
+// Request Password Recovery (Non-enumerating, rate-limited, works for Email / Google / Apple flows)
+app.post('/api/auth/forgot-password', authRateLimiter, (req: Request, res: Response) => {
+  const { email, provider } = req.body;
+  if (!email || typeof email !== 'string' || !email.includes('@')) {
+    return res.status(400).json({ error: 'Please enter a valid email address.' });
+  }
+
+  const cleanEmail = email.toLowerCase().trim();
+  const safeProvider = ['google', 'apple', 'email'].includes(provider) ? provider : 'email';
+
+  try {
+    const user = db.prepare('SELECT id, email FROM users WHERE email = ?').get(cleanEmail) as { id: string; email: string } | undefined;
+    if (user) {
+      const now = new Date().toISOString();
+      db.prepare(`
+        INSERT INTO password_reset_requests (id, user_id, email, provider, status, created_at)
+        VALUES (?, ?, ?, ?, 'requested', ?)
+      `).run(generateId('pwr'), user.id, cleanEmail, safeProvider, now);
+    }
+  } catch (err) {
+    console.error('Password recovery request error:', err);
+  }
+
+  return res.json({
+    success: true,
+    message: 'Recovery request logged. If an account exists for this email, the Windervale Curation Desk will send your one-time recovery code shortly. Once you receive it, enter it under "Have a Reset Code" below.'
+  });
+});
+
+// Complete Password Recovery with Admin-Issued One-Time Code (24h expiry, single-use, bcrypt verified)
+app.post('/api/auth/complete-password-reset', authRateLimiter, (req: Request, res: Response) => {
+  const { email, resetCode, newPassword } = req.body;
+  if (!email || typeof email !== 'string' || !email.includes('@')) {
+    return res.status(400).json({ error: 'A valid email address is required.' });
+  }
+  if (!resetCode || typeof resetCode !== 'string' || resetCode.trim().length < 6) {
+    return res.status(400).json({ error: 'Please enter the recovery code provided by Windervale.' });
+  }
+  if (!newPassword || typeof newPassword !== 'string' || newPassword.length < 8) {
+    return res.status(400).json({ error: 'New password must be at least 8 characters long.' });
+  }
+
+  const cleanEmail = email.toLowerCase().trim();
+  const cleanCode = resetCode.trim().toUpperCase();
+  const nowIso = new Date().toISOString();
+
+  const candidates = db.prepare(`
+    SELECT * FROM password_reset_requests
+    WHERE email = ? AND status = 'code_issued' AND reset_code_hash IS NOT NULL
+    ORDER BY created_at DESC
+    LIMIT 5
+  `).all(cleanEmail) as any[];
+
+  const matched = candidates.find(c => {
+    if (c.expires_at && c.expires_at < nowIso) return false;
+    try {
+      return bcrypt.compareSync(cleanCode, c.reset_code_hash);
+    } catch {
+      return false;
+    }
+  });
+
+  if (!matched) {
+    return res.status(401).json({ error: 'Invalid or expired recovery code. Please request a fresh code from Windervale.' });
+  }
+
+  const hash = bcrypt.hashSync(newPassword, bcrypt.genSaltSync(10));
+  const tx = db.transaction(() => {
+    db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').run(hash, nowIso, matched.user_id);
+    db.prepare("UPDATE password_reset_requests SET status = 'completed', resolved_at = ? WHERE id = ?").run(nowIso, matched.id);
+    db.prepare("UPDATE password_reset_requests SET status = 'expired', resolved_at = ? WHERE user_id = ? AND status IN ('requested', 'code_issued') AND id != ?")
+      .run(nowIso, matched.user_id, matched.id);
+  });
+  tx();
+
+  try { backupRegisteredUsers(); } catch {}
+
+  return res.json({
+    success: true,
+    message: 'Password updated! You can now sign in with your new password.'
+  });
+});
+
 // -------------------------------------------------------------
 // LEGAL COVENANTS & POLICIES (Terms, Privacy, Cookies, Guidelines)
 // -------------------------------------------------------------
@@ -1361,6 +1444,50 @@ app.delete('/api/admin/users/:userId', adminRateLimiter, verifyAdmin, (req: Requ
     console.error('Failed to permanently delete user:', err);
     return res.status(500).json({ error: 'Failed to permanently delete user profile' });
   }
+});
+
+// Admin: Generate a secure single-use 24-hour password recovery code for a user
+app.post('/api/admin/generate-reset-code', adminRateLimiter, verifyAdmin, (req: Request, res: Response) => {
+  const { userId } = req.body;
+  if (!userId || typeof userId !== 'string') {
+    return res.status(400).json({ error: 'User ID is required' });
+  }
+
+  const user = db.prepare('SELECT id, email, name FROM users WHERE id = ?').get(userId) as { id: string; email: string; name: string } | undefined;
+  if (!user) {
+    return res.status(404).json({ error: 'User not found' });
+  }
+
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const randPart = (len: number) => {
+    const bytes = crypto.randomBytes(len);
+    let out = '';
+    for (let i = 0; i < len; i++) out += alphabet[bytes[i] % alphabet.length];
+    return out;
+  };
+  const plainCode = `WV-${randPart(4)}-${randPart(4)}`;
+  const codeHash = bcrypt.hashSync(plainCode, 10);
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString();
+
+  db.prepare(`
+    UPDATE password_reset_requests
+    SET status = 'expired', resolved_at = ?
+    WHERE user_id = ? AND status IN ('requested', 'code_issued')
+  `).run(now.toISOString(), user.id);
+
+  db.prepare(`
+    INSERT INTO password_reset_requests (id, user_id, email, provider, status, reset_code_hash, expires_at, created_at)
+    VALUES (?, ?, ?, 'email', 'code_issued', ?, ?, ?)
+  `).run(generateId('pwr'), user.id, user.email.toLowerCase().trim(), codeHash, expiresAt, now.toISOString());
+
+  return res.json({
+    success: true,
+    reset_code: plainCode,
+    expires_at: expiresAt,
+    email: user.email,
+    name: user.name
+  });
 });
 
 // Admin Enterprise Backup Trigger (Binary & JSON snapshot)
@@ -5305,11 +5432,18 @@ app.get('/api/admin/applications', requireAdmin, (req: Request, res: Response) =
 
     const rows = db.prepare(query).all(...params) as any[];
 
-    // Fetch legal acceptances for each applicant
+    // Fetch legal acceptances and pending password reset flag for each applicant
     const acceptancesStmt = db.prepare(`
       SELECT doc_type, doc_version, accepted_at
       FROM legal_acceptances
       WHERE user_id = ?
+    `);
+    const resetReqStmt = db.prepare(`
+      SELECT id, provider, status, created_at
+      FROM password_reset_requests
+      WHERE user_id = ? AND status = 'requested'
+      ORDER BY created_at DESC
+      LIMIT 1
     `);
 
     const applications = rows.map(r => {
@@ -5322,13 +5456,16 @@ app.get('/api/admin/applications', requireAdmin, (req: Request, res: Response) =
       try { selectedWorks = JSON.parse(r.selected_works || '[]'); } catch {}
 
       const acceptances = acceptancesStmt.all(r.user_id);
+      let pendingReset: any = null;
+      try { pendingReset = resetReqStmt.get(r.user_id) || null; } catch {}
 
       return {
         ...r,
         disciplines,
         practices,
         selected_works: selectedWorks,
-        acceptances
+        acceptances,
+        pending_reset_request: pendingReset
       };
     });
 

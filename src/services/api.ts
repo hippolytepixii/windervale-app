@@ -159,6 +159,24 @@ export const api = {
     return data;
   },
 
+  async requestPasswordReset(email: string, provider: 'email' | 'google' | 'apple' = 'email'): Promise<{ success: boolean; message: string }> {
+    const res = await fetch(`${API_BASE}/auth/forgot-password`, {
+      method: 'POST',
+      headers: getHeaders(false),
+      body: JSON.stringify({ email, provider }),
+    });
+    return handleResponse(res);
+  },
+
+  async completePasswordReset(email: string, resetCode: string, newPassword: string): Promise<{ success: boolean; message: string }> {
+    const res = await fetch(`${API_BASE}/auth/complete-password-reset`, {
+      method: 'POST',
+      headers: getHeaders(false),
+      body: JSON.stringify({ email, resetCode, newPassword }),
+    });
+    return handleResponse(res);
+  },
+
   async deleteAccount(): Promise<{ success: boolean; message: string }> {
     const res = await fetch(`${API_BASE}/auth/account`, {
       method: 'DELETE',
@@ -1319,6 +1337,19 @@ export const api = {
       headers: {
         'x-admin-key': adminKey,
       },
+    });
+    return handleResponse(res);
+  },
+
+  async generateAdminResetCode(userId: string): Promise<{ success: boolean; reset_code: string; expires_at: string; email: string; name: string }> {
+    const adminKey = sessionStorage.getItem('windervale_admin_key') || '';
+    const res = await fetch(`${API_BASE}/admin/generate-reset-code`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-admin-key': adminKey,
+      },
+      body: JSON.stringify({ userId }),
     });
     return handleResponse(res);
   },
