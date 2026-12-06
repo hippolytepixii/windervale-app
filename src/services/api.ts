@@ -159,7 +159,7 @@ export const api = {
     return data;
   },
 
-  async requestPasswordReset(email: string, provider: 'email' | 'google' | 'apple' = 'email'): Promise<{ success: boolean; message: string }> {
+  async requestPasswordReset(email: string, provider: 'email' | 'google' | 'apple' = 'email'): Promise<{ success: boolean; autoSent?: boolean; message: string }> {
     const res = await fetch(`${API_BASE}/auth/forgot-password`, {
       method: 'POST',
       headers: getHeaders(false),
@@ -1341,7 +1341,7 @@ export const api = {
     return handleResponse(res);
   },
 
-  async generateAdminResetCode(userId: string): Promise<{ success: boolean; reset_code: string; expires_at: string; email: string; name: string }> {
+  async generateAdminResetCode(userId: string): Promise<{ success: boolean; reset_code: string; expires_at: string; email: string; name: string; email_sent?: boolean }> {
     const adminKey = sessionStorage.getItem('windervale_admin_key') || '';
     const res = await fetch(`${API_BASE}/admin/generate-reset-code`, {
       method: 'POST',

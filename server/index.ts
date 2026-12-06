@@ -28,6 +28,11 @@ import {
   uploadFileToCloud,
   fetchUploadFromCloud
 } from './cloudSync.js';
+import {
+  isEmailDeliveryEnabled,
+  getMailerDiagnostics,
+  sendPasswordResetEmail
+} from './mailer.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -736,8 +741,19 @@ app.post('/api/auth/oauth', authRateLimiter, (req: Request, res: Response) => {
   }
 });
 
-// Request Password Recovery (Non-enumerating, rate-limited, works for Email / Google / Apple flows)
-app.post('/api/auth/forgot-password', authRateLimiter, (req: Request, res: Response) => {
+function generateOneTimeRecoveryCode(): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const randPart = (len: number) => {
+    const bytes = crypto.randomBytes(len);
+    let out = '';
+    for (let i = 0; i < len; i++) out += alphabet[bytes[i] % alphabet.length];
+    return out;
+  };
+  return `WV-${randPart(4)}-${randPart(4)}`;
+}
+
+// Request Password Recovery (Non-enumerating, rate-limited, auto-emails via Resend when configured)
+app.post('/api/auth/forgot-password', authRateLimiter, async (req: Request, res: Response) => {
   const { email, provider } = req.body;
   if (!email || typeof email !== 'string' || !email.includes('@')) {
     return res.status(400).json({ error: 'Please enter a valid email address.' });
@@ -745,15 +761,44 @@ app.post('/api/auth/forgot-password', authRateLimiter, (req: Request, res: Respo
 
   const cleanEmail = email.toLowerCase().trim();
   const safeProvider = ['google', 'apple', 'email'].includes(provider) ? provider : 'email';
+  const emailEnabled = isEmailDeliveryEnabled();
 
   try {
-    const user = db.prepare('SELECT id, email FROM users WHERE email = ?').get(cleanEmail) as { id: string; email: string } | undefined;
+    const user = db.prepare('SELECT id, email, name FROM users WHERE email = ?').get(cleanEmail) as { id: string; email: string; name: string } | undefined;
     if (user) {
-      const now = new Date().toISOString();
-      db.prepare(`
-        INSERT INTO password_reset_requests (id, user_id, email, provider, status, created_at)
-        VALUES (?, ?, ?, ?, 'requested', ?)
-      `).run(generateId('pwr'), user.id, cleanEmail, safeProvider, now);
+      const now = new Date();
+      const nowIso = now.toISOString();
+
+      if (emailEnabled) {
+        const plainCode = generateOneTimeRecoveryCode();
+        const codeHash = bcrypt.hashSync(plainCode, 10);
+        const expiresAt = new Date(now.getTime() + 30 * 60 * 1000).toISOString();
+
+        db.prepare(`
+          UPDATE password_reset_requests
+          SET status = 'expired', resolved_at = ?
+          WHERE user_id = ? AND status IN ('requested', 'code_issued')
+        `).run(nowIso, user.id);
+
+        db.prepare(`
+          INSERT INTO password_reset_requests (id, user_id, email, provider, status, reset_code_hash, expires_at, created_at)
+          VALUES (?, ?, ?, ?, 'code_issued', ?, ?, ?)
+        `).run(generateId('pwr'), user.id, cleanEmail, safeProvider, codeHash, expiresAt, nowIso);
+
+        const mailResult = await sendPasswordResetEmail(user.email, user.name, plainCode, '30 minutes');
+        if (!mailResult.ok) {
+          // Fall back to visible admin request if Resend rejects delivery (e.g. unverified domain)
+          db.prepare(`
+            INSERT INTO password_reset_requests (id, user_id, email, provider, status, created_at)
+            VALUES (?, ?, ?, ?, 'requested', ?)
+          `).run(generateId('pwr'), user.id, cleanEmail, safeProvider, nowIso);
+        }
+      } else {
+        db.prepare(`
+          INSERT INTO password_reset_requests (id, user_id, email, provider, status, created_at)
+          VALUES (?, ?, ?, ?, 'requested', ?)
+        `).run(generateId('pwr'), user.id, cleanEmail, safeProvider, nowIso);
+      }
     }
   } catch (err) {
     console.error('Password recovery request error:', err);
@@ -761,7 +806,10 @@ app.post('/api/auth/forgot-password', authRateLimiter, (req: Request, res: Respo
 
   return res.json({
     success: true,
-    message: 'Recovery request logged. If an account exists for this email, the Windervale Curation Desk will send your one-time recovery code shortly. Once you receive it, enter it under "Have a Reset Code" below.'
+    autoSent: emailEnabled,
+    message: emailEnabled
+      ? 'If an account exists for this email, a one-time recovery code has been sent to your inbox. Check your inbox (and spam folder) and enter it below.'
+      : 'Recovery request logged. If an account exists for this email, the Windervale Curation Desk will send your one-time recovery code shortly.'
   });
 });
 
@@ -1446,8 +1494,8 @@ app.delete('/api/admin/users/:userId', adminRateLimiter, verifyAdmin, (req: Requ
   }
 });
 
-// Admin: Generate a secure single-use 24-hour password recovery code for a user
-app.post('/api/admin/generate-reset-code', adminRateLimiter, verifyAdmin, (req: Request, res: Response) => {
+// Admin: Generate a secure single-use 24-hour password recovery code for a user (auto-emails via Resend if configured)
+app.post('/api/admin/generate-reset-code', adminRateLimiter, verifyAdmin, async (req: Request, res: Response) => {
   const { userId } = req.body;
   if (!userId || typeof userId !== 'string') {
     return res.status(400).json({ error: 'User ID is required' });
@@ -1458,14 +1506,7 @@ app.post('/api/admin/generate-reset-code', adminRateLimiter, verifyAdmin, (req: 
     return res.status(404).json({ error: 'User not found' });
   }
 
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const randPart = (len: number) => {
-    const bytes = crypto.randomBytes(len);
-    let out = '';
-    for (let i = 0; i < len; i++) out += alphabet[bytes[i] % alphabet.length];
-    return out;
-  };
-  const plainCode = `WV-${randPart(4)}-${randPart(4)}`;
+  const plainCode = generateOneTimeRecoveryCode();
   const codeHash = bcrypt.hashSync(plainCode, 10);
   const now = new Date();
   const expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString();
@@ -1481,12 +1522,19 @@ app.post('/api/admin/generate-reset-code', adminRateLimiter, verifyAdmin, (req: 
     VALUES (?, ?, ?, 'email', 'code_issued', ?, ?, ?)
   `).run(generateId('pwr'), user.id, user.email.toLowerCase().trim(), codeHash, expiresAt, now.toISOString());
 
+  let emailSent = false;
+  if (isEmailDeliveryEnabled()) {
+    const mailRes = await sendPasswordResetEmail(user.email, user.name, plainCode, '24 hours');
+    emailSent = mailRes.ok;
+  }
+
   return res.json({
     success: true,
     reset_code: plainCode,
     expires_at: expiresAt,
     email: user.email,
-    name: user.name
+    name: user.name,
+    email_sent: emailSent
   });
 });
 
@@ -5493,7 +5541,8 @@ app.get('/api/admin/stats', requireAdmin, (req: Request, res: Response) => {
         rejected,
         total_projects: totalProjects
       },
-      cloud_sync: getCloudSyncDiagnostics()
+      cloud_sync: getCloudSyncDiagnostics(),
+      mailer: getMailerDiagnostics()
     });
   } catch (err: any) {
     console.error('Error fetching admin stats:', err);

@@ -639,6 +639,9 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
     try {
       const res = await api.requestPasswordReset(cleanEmail, recoveryProvider);
       setRecoverySuccess(res.message);
+      if (res.autoSent) {
+        setRecoveryTab('redeem');
+      }
     } catch (err: any) {
       setRecoveryError(err.message || 'Unable to submit recovery request right now.');
     } finally {

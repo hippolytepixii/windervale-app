@@ -72,6 +72,7 @@ export const AdminCurationDesk: React.FC<AdminCurationDeskProps> = ({
     email: string;
     name: string;
     expires_at: string;
+    email_sent?: boolean;
   } | null>(null);
   const [copiedResetCode, setCopiedResetCode] = useState(false);
 
@@ -354,6 +355,7 @@ export const AdminCurationDesk: React.FC<AdminCurationDeskProps> = ({
         email: res.email,
         name: res.name,
         expires_at: res.expires_at,
+        email_sent: res.email_sent,
       });
       setApplications((prev) =>
         prev.map((app) =>
@@ -1307,7 +1309,15 @@ export const AdminCurationDesk: React.FC<AdminCurationDeskProps> = ({
             </div>
 
             <p className="font-mono text-xs text-black/80 leading-relaxed">
-              Send this one-time code to <strong>{issuedResetInfo.name}</strong> ({issuedResetInfo.email}). They can enter it under <strong>Forgot Password &rarr; Have Reset Code</strong> at <strong>wvlab.tech</strong> (valid for 24 hours, single use).
+              {issuedResetInfo.email_sent ? (
+                <>
+                  We automatically emailed this code to <strong>{issuedResetInfo.name}</strong> ({issuedResetInfo.email}). You can also copy it below if needed (valid 24 hours, single use).
+                </>
+              ) : (
+                <>
+                  Send this one-time code to <strong>{issuedResetInfo.name}</strong> ({issuedResetInfo.email}). They can enter it under <strong>Forgot Password &rarr; Have Reset Code</strong> at <strong>wvlab.tech</strong> (valid for 24 hours, single use).
+                </>
+              )}
             </p>
 
             <div className="p-4 bg-[#fbf6f0] border-[2px] border-black flex items-center justify-between gap-3">
