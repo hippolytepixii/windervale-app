@@ -26,35 +26,25 @@ export const WebFolioBar: React.FC = () => {
   }, []);
 
   return (
-    <div className="w-full bg-black text-[#fbf6f0] border-b-[2.5px] border-black px-4 sm:px-6 py-1.5 flex items-center justify-between font-mono text-[10px] tracking-widest uppercase select-none">
+    <div className="w-full bg-[#141414] text-[#fbf6f0]/80 border-b border-black/20 px-4 sm:px-6 py-1.5 flex items-center justify-between font-mono text-[10px] tracking-[0.14em] uppercase select-none">
       {/* Left Edition Notice */}
       <div className="flex items-center gap-3">
-        <span className="font-bold text-white">
-          WINDERVALE GAZETTE
+        <span className="font-semibold text-white">
+          Windervale
         </span>
-        <span className="hidden lg:inline text-white/50">
-          &middot; EST. 2026 &middot; INDEPENDENT PRAXIS
-        </span>
-      </div>
-
-      {/* Center Volume & Issue */}
-      <div className="hidden sm:flex items-center gap-2 text-white/80">
-        <span>VOL. 31 &middot; ISSUE 04</span>
-        <span className="text-white/40">&middot;</span>
-        <span className="bg-white text-black px-1.5 py-0.5 border border-black font-bold text-[9px]">
-          90s BROADSHEET EDITION
+        <span className="hidden lg:inline text-white/45">
+          &middot; Est. 2026 &middot; Independent Praxis
         </span>
       </div>
 
       {/* Right Live Frequency & Clock */}
       <div className="flex items-center gap-3">
-        <span className="flex items-center gap-1.5 text-white/90">
-          <span className="w-1.5 h-1.5 bg-white rounded-full animate-pulse" />
-          <span className="hidden md:inline">NETWORK FREQUENCY: </span>
-          <span className="font-bold text-white">ONLINE</span>
+        <span className="flex items-center gap-1.5 text-white/75">
+          <span className="w-1.5 h-1.5 bg-[#4ade80] rounded-full" />
+          <span>Online</span>
         </span>
-        <span className="hidden xl:inline text-white/40">|</span>
-        <span className="hidden xl:inline text-white/70 font-mono">
+        <span className="hidden xl:inline text-white/30">&middot;</span>
+        <span className="hidden xl:inline text-white/55 font-mono">
           {formattedDate}
         </span>
       </div>

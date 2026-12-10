@@ -498,195 +498,188 @@ export const RightsTool: React.FC<ToolProps> = ({
   });
 
   return (
-    <div className="space-y-6">
-      {/* Tool Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b-[2px] border-black pb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-xs text-black font-bold">02 : RIGHTS</span>
-            <span className="font-mono text-[10px] text-black/60 font-bold uppercase">
-              OWNERSHIP, PERMISSIONS, LICENSING &amp; REVENUE ALLOCATIONS
-            </span>
-          </div>
-          <h2 className="font-display font-black text-2xl sm:text-3xl text-black mt-1">
-            STRUCTURED RIGHTS LEDGER
+    <div className="space-y-7">
+      {/* Tool Header — Quiet Editorial Masthead */}
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-black/12">
+        <div className="space-y-1">
+          <p className="font-mono text-[10px] tracking-[0.14em] uppercase text-black/45">
+            02 &middot; Rights &middot; Ownership, Licensing &amp; Revenue Allocations
+          </p>
+          <h2 className="font-display font-bold text-2xl sm:text-3xl text-black tracking-tight">
+            Structured Rights Ledger
           </h2>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             onClick={() => {
               setHistoryModalOpen(true);
               loadHistory();
             }}
-            className="py-2 px-3 bg-white hover:bg-black hover:text-white border-[2px] border-black text-black font-mono text-xs font-bold uppercase flex items-center gap-1.5 cursor-pointer transition-colors"
+            className="py-1.5 px-2.5 text-black/65 hover:text-black hover:bg-black/5 rounded-xs font-mono text-[11px] uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-colors"
           >
             <History className="w-3.5 h-3.5" />
-            <span>AUDIT TRAIL</span>
+            <span>Audit Trail</span>
           </button>
 
           <button
             onClick={handleExportRightsCsv}
             disabled={rights.length === 0}
-            className="py-2 px-3 bg-white hover:bg-black hover:text-white border-[2px] border-black text-black font-mono text-xs font-bold uppercase flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            className="py-1.5 px-2.5 text-black/65 hover:text-black hover:bg-black/5 rounded-xs font-mono text-[11px] uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>EXPORT CSV</span>
+            <span>CSV</span>
           </button>
 
           <button
             onClick={handleExportRightsDossier}
             disabled={rights.length === 0}
-            className="py-2 px-3 bg-white hover:bg-black hover:text-white border-[2px] border-black text-black font-mono text-xs font-bold uppercase flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            className="py-1.5 px-2.5 text-black/65 hover:text-black hover:bg-black/5 rounded-xs font-mono text-[11px] uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
             title="Download formatted text/markdown rights dossier"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>EXPORT DOSSIER</span>
+            <span>Dossier</span>
           </button>
-
-          {userRole === 'owner' && (
-            <button
-              onClick={() => setCreateModal(true)}
-              className="btn-editorial text-xs px-4 py-2 flex items-center gap-1.5 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>+ RECORD RIGHTS / SPLIT</span>
-            </button>
-          )}
 
           {!isFocusMode && (
             <button
               onClick={onEnterFocus}
-              className="btn-editorial text-xs px-3 py-2 flex items-center gap-1.5"
+              className="py-1.5 px-2.5 text-black/65 hover:text-black hover:bg-black/5 rounded-xs font-mono text-[11px] uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-colors"
+              title="Focus Mode"
             >
               <Maximize2 className="w-3.5 h-3.5" />
-              <span>FOCUS</span>
+              <span>Focus</span>
+            </button>
+          )}
+
+          {userRole === 'owner' && (
+            <button
+              onClick={() => setCreateModal(true)}
+              className="ml-1 py-2 px-4 bg-[#141414] hover:bg-[#722F37] text-white rounded-xs font-mono text-[11px] font-semibold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Record Rights</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* 2. SUB-VIEW TABS */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b-[2px] border-black pb-3">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+      {/* 2. SUB-VIEW TABS — Clean Hairline Underline Tabs (No Boxes) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-black/12">
+        <div className="flex items-center gap-6 overflow-x-auto">
           <button
             onClick={() => setActiveTab('ledger')}
-            className={`font-mono text-xs px-3.5 py-1.5 border-[2px] border-black transition-all uppercase whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
+            className={`pb-3 font-mono text-xs uppercase tracking-[0.08em] whitespace-nowrap cursor-pointer flex items-center gap-2 transition-colors border-b-2 -mb-px ${
               activeTab === 'ledger'
-                ? 'bg-black text-white font-bold shadow-[2px_2px_0px_#000]'
-                : 'bg-[#fbf6f0] text-black hover:bg-white'
+                ? 'wv-tab-active border-black text-black font-bold'
+                : 'border-transparent text-black/50 hover:text-black'
             }`}
           >
-            <PieChart className="w-3.5 h-3.5 text-[#D4AF37]" />
-            <span>RIGHTS &amp; OWNERSHIP LEDGER ({rights.length})</span>
+            <PieChart className="w-3.5 h-3.5" />
+            <span>Rights &amp; Ownership ({rights.length})</span>
           </button>
 
           <button
             onClick={() => setActiveTab('slip_sheets')}
-            className={`font-mono text-xs px-3.5 py-1.5 border-[2px] border-black transition-all uppercase whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
+            className={`pb-3 font-mono text-xs uppercase tracking-[0.08em] whitespace-nowrap cursor-pointer flex items-center gap-2 transition-colors border-b-2 -mb-px ${
               activeTab === 'slip_sheets'
-                ? 'bg-black text-white font-bold shadow-[2px_2px_0px_#722F37]'
-                : 'bg-[#fbf6f0] text-black hover:bg-white'
+                ? 'wv-tab-active border-black text-black font-bold'
+                : 'border-transparent text-black/50 hover:text-black'
             }`}
           >
             <ShieldCheck className="w-3.5 h-3.5 text-[#722F37]" />
-            <span>AUTOMATED SLIP SHEETS &amp; TIME-STAMPED IP ({slipSheets.length})</span>
+            <span>Slip Sheets &amp; Time-Stamped IP ({slipSheets.length})</span>
           </button>
         </div>
 
-        {activeTab === 'slip_sheets' ? (
-          <div className="flex items-center gap-2">
+        {activeTab === 'slip_sheets' && (
+          <div className="flex flex-wrap items-center gap-1.5 pb-2.5">
             <button
               onClick={handleStampAllRights}
               disabled={rights.length === 0}
-              className="py-1.5 px-3 bg-[#fbf6f0] hover:bg-black hover:text-white border border-black font-mono text-[10px] uppercase font-bold text-black flex items-center gap-1 cursor-pointer transition-colors shadow-[1px_1px_0px_#000] disabled:opacity-40"
+              className="py-1.5 px-2.5 text-black/65 hover:text-black hover:bg-black/5 rounded-xs font-mono text-[10px] uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-35"
               title="Automatically time-stamp all rights records in the ledger"
             >
               <Sparkles className="w-3 h-3 text-[#722F37]" />
-              <span>TIME-STAMP ALL RIGHTS</span>
+              <span>Stamp All Rights</span>
             </button>
 
             <button
               onClick={handleExportAllSlipSheets}
               disabled={slipSheets.length === 0}
-              className="py-1.5 px-3 bg-white hover:bg-black hover:text-white border border-black font-mono text-[10px] uppercase font-bold text-black flex items-center gap-1 cursor-pointer transition-colors shadow-[1px_1px_0px_#000] disabled:opacity-40"
+              className="py-1.5 px-2.5 text-black/65 hover:text-black hover:bg-black/5 rounded-xs font-mono text-[10px] uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-35"
               title="Export all sealed slip sheets as markdown dossier"
             >
               <Download className="w-3 h-3" />
-              <span>EXPORT ALL (.MD)</span>
+              <span>Export (.md)</span>
             </button>
 
             <button
               onClick={() => setCreateSlipModal(true)}
-              className="px-3.5 py-1.5 bg-[#722F37] hover:bg-[#58111A] text-white border border-black font-mono text-[10px] uppercase font-bold flex items-center gap-1 cursor-pointer transition-colors shadow-[1px_1px_0px_#000]"
+              className="ml-1 px-3.5 py-1.5 bg-[#722F37] hover:bg-[#58111A] text-white rounded-xs font-mono text-[10px] uppercase tracking-wider font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
             >
-              <Plus className="w-3 h-3" />
-              <span>+ ISSUE SLIP SHEET</span>
+              <Plus className="w-3.5 h-3.5" />
+              <span>Issue Slip Sheet</span>
             </button>
           </div>
-        ) : null}
+        )}
       </div>
 
       {/* TAB 1: RIGHTS & OWNERSHIP LEDGER */}
       {activeTab === 'ledger' && (
         <div className="space-y-6">
-      <div className="border-[2px] border-black bg-[#fbf6f0] p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-[2px_2px_0px_0px_#000]">
-        <div>
-          <span className="font-mono text-[10px] text-black/60 uppercase font-bold tracking-wider">
-            RIGHTS ARCHITECTURE
-          </span>
-          <p className="font-fun text-sm text-black font-bold">
-            Asset-level ownership % and commercial revenue % are distinct allocations.
-          </p>
-          <p className="font-fun text-xs text-black/75">
-            Rights feed directly into 03 AGREEMENT covenants, 08 MONEY waterfall payouts, and 09 DISTRIBUTION license validations.
-          </p>
-        </div>
+          {/* Open Unboxed Editorial Equity Strip */}
+          <div className="pb-5 border-b border-black/10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-0.5 max-w-2xl">
+              <p className="font-fun font-semibold text-sm text-black">
+                Asset-level ownership and commercial revenue splits are recorded independently.
+              </p>
+              <p className="font-fun italic text-xs text-black/55">
+                Entries sync directly with 03 Agreement covenants, 08 Money waterfalls, and 09 Distribution checks.
+              </p>
+            </div>
 
-        <div className="flex items-center gap-3 shrink-0">
-          <div className="text-right">
-            <span className="font-mono text-[10px] text-black/60 uppercase block">
-              TOTAL EQUITY RECORDED
-            </span>
-            <span className="font-mono text-xl font-black text-black">
-              {totalPercentage}%
-            </span>
+            <div className="flex items-center gap-4 shrink-0">
+              <div className="text-right">
+                <span className="font-mono text-[9px] text-black/45 uppercase tracking-wider block">
+                  Total Equity
+                </span>
+                <span className="font-mono text-xl font-bold text-black">
+                  {totalPercentage}%
+                </span>
+              </div>
+              <div className="w-20 h-1.5 bg-black/10 rounded-full overflow-hidden">
+                <div
+                  className={`h-full transition-all ${
+                    totalPercentage === 100
+                      ? 'bg-[#1F6E43]'
+                      : totalPercentage > 100
+                      ? 'bg-[#C84B31]'
+                      : 'bg-black'
+                  }`}
+                  style={{ width: `${Math.min(totalPercentage, 100)}%` }}
+                />
+              </div>
+            </div>
           </div>
-          <div className="w-16 h-4 bg-white border border-black overflow-hidden flex">
-            <div
-              className={`h-full ${
-                totalPercentage === 100
-                  ? 'bg-[#2D7A4C]'
-                  : totalPercentage > 100
-                  ? 'bg-[#C84B31]'
-                  : 'bg-black'
-              }`}
-              style={{ width: `${Math.min(totalPercentage, 100)}%` }}
-            />
-          </div>
-        </div>
-      </div>
 
-      {/* Calculation & Allocation Validation Banner */}
-      {totalPercentage > 100 ? (
-        <div className="p-3 bg-black border-2 border-black text-white font-mono text-xs font-bold flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 text-[#C84B31] shrink-0" />
-          <span>ERROR: TOTAL IP OWNERSHIP ALLOCATION EXCEEDS 100% ({totalPercentage}%). REVISE LEDGER TO VALIDATE.</span>
-        </div>
-      ) : totalPercentage < 100 ? (
-        <div className="p-3 bg-[#fbf6f0] border-2 border-black text-black font-mono text-xs flex items-center justify-between shadow-[2px_2px_0px_#000]">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-black" />
-            <span className="font-bold">ALLOCATION INCOMPLETE : {(100 - totalPercentage).toFixed(1)}% REMAINS UNASSIGNED.</span>
-          </div>
-          <span className="text-[10px] text-black/60 font-bold uppercase">ALLOCATED: {totalPercentage}% / 100%</span>
-        </div>
-      ) : (
-        <div className="p-3 bg-[#2D7A4C]/15 border-2 border-[#2D7A4C] text-[#2D7A4C] font-mono text-xs font-bold flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>EQUITY FULLY ALLOCATED (100.0%) : ALL PARTICIPATING OWNERSHIP CONFIRMED.</span>
-        </div>
-      )}
+          {/* Subtle Inline Validation Notice */}
+          {totalPercentage > 100 ? (
+            <div className="px-4 py-2.5 bg-[#C84B31]/10 border-l-2 border-[#C84B31] text-[#8f2d18] font-mono text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>Total IP ownership exceeds 100% ({totalPercentage}%). Revise entries to balance.</span>
+            </div>
+          ) : totalPercentage < 100 ? (
+            <div className="px-4 py-2.5 bg-[#fbf6f0] border-l-2 border-black/40 text-black/80 font-mono text-xs flex items-center justify-between">
+              <span>{(100 - totalPercentage).toFixed(1)}% equity remains unassigned.</span>
+              <span className="text-[10px] text-black/50 uppercase">{totalPercentage}% / 100%</span>
+            </div>
+          ) : (
+            <div className="px-4 py-2.5 bg-[#1F6E43]/10 border-l-2 border-[#1F6E43] text-[#1F6E43] font-mono text-xs flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>Equity fully allocated (100.0%).</span>
+            </div>
+          )}
 
       {/* Expiring / Third-Party Licensing Alerts */}
       {rights.some((r) => r.license_expiry_date) && (
@@ -841,18 +834,18 @@ export const RightsTool: React.FC<ToolProps> = ({
                   </div>
                 </div>
 
-                {/* Grid: Permissions, Terms, Revenue Splits */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs font-mono">
+                {/* Grid: Permissions, Terms, Revenue Splits (Clean Editorial Columns — No Nested Boxes) */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-5 md:gap-0 md:divide-x md:divide-black/10 text-xs font-mono">
                   {/* Column 1: Permissions */}
-                  <div className="bg-[#fbf6f0] p-3 border border-black/15 space-y-2">
-                    <span className="font-bold text-[9px] text-black/60 uppercase block">
-                      AUTHORIZED PERMISSIONS:
+                  <div className="md:pr-5 space-y-2">
+                    <span className="font-semibold text-[9px] tracking-wider text-black/45 uppercase block">
+                      Authorized Permissions
                     </span>
-                    <div className="flex flex-wrap gap-1">
+                    <div className="flex flex-wrap gap-1.5">
                       {perms.map((p) => (
                         <span
                           key={p}
-                          className="px-1.5 py-0.5 bg-white border border-black/40 text-[9px] uppercase text-black font-bold"
+                          className="px-2 py-0.5 bg-[#fbf6f0] text-[10px] uppercase text-black/80 rounded-xs"
                         >
                           {p}
                         </span>
@@ -861,76 +854,76 @@ export const RightsTool: React.FC<ToolProps> = ({
                   </div>
 
                   {/* Column 2: Licensing Terms */}
-                  <div className="bg-[#fbf6f0] p-3 border border-black/15 space-y-1.5">
-                    <span className="font-bold text-[9px] text-black/60 uppercase block">
-                      LICENSING PARAMETERS:
+                  <div className="md:px-5 space-y-1.5">
+                    <span className="font-semibold text-[9px] tracking-wider text-black/45 uppercase block">
+                      Licensing Parameters
                     </span>
                     <div className="flex items-center justify-between text-[11px]">
-                      <span className="text-black/60">Territory:</span>
-                      <span className="font-bold text-black">{r.territory || 'Worldwide'}</span>
+                      <span className="text-black/55">Territory</span>
+                      <span className="font-semibold text-black">{r.territory || 'Worldwide'}</span>
                     </div>
                     <div className="flex items-center justify-between text-[11px]">
-                      <span className="text-black/60">Duration:</span>
-                      <span className="font-bold text-black">{r.duration || 'Perpetual'}</span>
+                      <span className="text-black/55">Duration</span>
+                      <span className="font-semibold text-black">{r.duration || 'Perpetual'}</span>
                     </div>
                     <div className="flex items-center justify-between text-[11px]">
-                      <span className="text-black/60">Exclusivity:</span>
-                      <span className="font-bold uppercase text-black">
+                      <span className="text-black/55">Exclusivity</span>
+                      <span className="font-semibold uppercase text-black">
                         {r.exclusivity || 'non-exclusive'}
                       </span>
                     </div>
                     {r.approval_requirements && (
-                      <div className="pt-1 text-[10px] text-black/75">
+                      <div className="pt-1 text-[10px] text-black/65">
                         Req: {r.approval_requirements}
                       </div>
                     )}
                     {r.source_attribution && (
                       <div className="pt-1 border-t border-black/10 flex items-center justify-between text-[10px]">
-                        <span className="text-black/60">Source/Attribution:</span>
-                        <span className="font-bold text-black truncate max-w-[130px]">{r.source_attribution}</span>
+                        <span className="text-black/55">Source</span>
+                        <span className="font-semibold text-black truncate max-w-[130px]">{r.source_attribution}</span>
                       </div>
                     )}
                     {r.external_license_url && (
                       <div className="pt-1 border-t border-black/10 flex items-center justify-between text-[10px]">
-                        <span className="text-black/60">License Doc:</span>
+                        <span className="text-black/55">License Doc</span>
                         <a
                           href={r.external_license_url}
                           target="_blank"
                           rel="noreferrer"
-                          className="font-bold text-black underline truncate max-w-[130px]"
+                          className="font-semibold text-black underline truncate max-w-[130px]"
                         >
-                          View Document &rarr;
+                          View &rarr;
                         </a>
                       </div>
                     )}
                     {r.license_expiry_date && (
                       <div className="pt-1 border-t border-black/10 flex items-center justify-between text-[10px]">
-                        <span className="text-black/60">Expires:</span>
-                        <span className="font-bold text-[#C84B31]">{r.license_expiry_date}</span>
+                        <span className="text-black/55">Expires</span>
+                        <span className="font-semibold text-[#C84B31]">{r.license_expiry_date}</span>
                       </div>
                     )}
                   </div>
 
                   {/* Column 3: Commercial Revenue Splits */}
-                  <div className="bg-[#fbf6f0] p-3 border border-black/15 space-y-1.5">
-                    <span className="font-bold text-[9px] text-black/60 uppercase block">
-                      REVENUE TYPE SPLITS:
+                  <div className="md:pl-5 space-y-1.5">
+                    <span className="font-semibold text-[9px] tracking-wider text-black/45 uppercase block">
+                      Revenue Splits
                     </span>
                     <div className="flex items-center justify-between text-[11px]">
-                      <span className="text-black/60">Streaming / Direct:</span>
-                      <span className="font-bold text-black">
+                      <span className="text-black/55">Streaming / Direct</span>
+                      <span className="font-semibold text-black">
                         {revSplits.streaming !== undefined ? revSplits.streaming : r.ownership_percentage}%
                       </span>
                     </div>
                     <div className="flex items-center justify-between text-[11px]">
-                      <span className="text-black/60">Sync / Placement:</span>
-                      <span className="font-bold text-black">
+                      <span className="text-black/55">Sync / Placement</span>
+                      <span className="font-semibold text-black">
                         {revSplits.sync !== undefined ? revSplits.sync : r.ownership_percentage}%
                       </span>
                     </div>
                     <div className="flex items-center justify-between text-[11px]">
-                      <span className="text-black/60">Third-Party Licensing:</span>
-                      <span className="font-bold text-black">
+                      <span className="text-black/55">Third-Party Licensing</span>
+                      <span className="font-semibold text-black">
                         {revSplits.licensing !== undefined ? revSplits.licensing : r.ownership_percentage}%
                       </span>
                     </div>
@@ -959,55 +952,51 @@ export const RightsTool: React.FC<ToolProps> = ({
 
       {/* TAB 2: AUTOMATED SLIP SHEETS & TIME-STAMPED IP PROTECTION */}
       {activeTab === 'slip_sheets' && (
-        <div className="space-y-6">
-          {/* Architecture Banner */}
-          <div className="border-[2px] border-black bg-[#fbf6f0] p-5 shadow-[3px_3px_0px_#000] flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-[10px] text-white bg-[#722F37] px-2 py-0.5 uppercase font-bold">
-                  CRYPTOGRAPHIC PROOF OF EXISTENCE
-                </span>
-                <span className="font-mono text-[10px] text-black/60 font-bold uppercase">
-                  BERNE CONVENTION &bull; WIPO COPYRIGHT TREATY
-                </span>
-              </div>
-              <h3 className="font-display font-black text-xl text-black">
-                Automated Slip Sheets &amp; Time-Stamped IP Protection
+        <div className="space-y-7">
+          {/* Calm Unboxed Editorial Intro Strip (No Heavy Outer Box or Drop Shadow) */}
+          <div className="pb-5 border-b border-black/10 flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="space-y-1.5 max-w-2xl">
+              <p className="font-mono text-[10px] tracking-[0.14em] uppercase text-[#722F37] font-semibold">
+                Cryptographic Proof of Existence &middot; Berne Convention &middot; WIPO Treaty
+              </p>
+              <h3 className="font-display font-bold text-xl text-black">
+                Time-Stamped IP &amp; Provenance Slip Sheets
               </h3>
-              <p className="font-serif italic text-xs text-black/75 max-w-2xl">
-                Every creative draft, screenplay, stem package, master recording, and ownership split can be cryptographically sealed with an immutable SHA-256 fingerprint, ISO UTC timestamp, and official provenance slip sheet.
+              <p className="font-serif italic text-sm text-black/60 leading-relaxed">
+                Every draft, screenplay, stem package, master recording, and ownership split can be sealed with an immutable SHA-256 fingerprint and UTC timestamp.
               </p>
             </div>
 
-            <div className="flex items-center gap-3 shrink-0">
-              <div className="text-right border-r border-black/20 pr-3">
-                <span className="font-mono text-[9px] uppercase text-black/50 block font-bold">
-                  SEALED SLIP SHEETS
+            <div className="flex items-center gap-5 shrink-0 font-mono">
+              <div className="text-right">
+                <span className="text-[9px] uppercase tracking-wider text-black/45 block">
+                  Sealed
                 </span>
-                <span className="font-mono text-2xl font-black text-[#722F37]">
+                <span className="text-2xl font-bold text-[#722F37]">
                   {slipSheets.length}
                 </span>
               </div>
+              <div className="h-7 w-px bg-black/12" />
               <div>
-                <span className="font-mono text-[9px] uppercase text-black/50 block font-bold">
-                  DIGITAL DIGEST
+                <span className="text-[9px] uppercase tracking-wider text-black/45 block">
+                  Digest
                 </span>
-                <span className="font-mono text-xs font-bold text-black flex items-center gap-1">
-                  <Lock className="w-3 h-3 text-green-700" />
+                <span className="text-xs font-semibold text-black flex items-center gap-1">
+                  <Lock className="w-3 h-3 text-[#1F6E43]" />
                   <span>SHA-256</span>
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Interactive Provenance Verifier Bar */}
-          <div className="border-[2px] border-black bg-white p-4 shadow-[2px_2px_0px_#000] space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-[10px] uppercase font-bold text-black flex items-center gap-1.5">
-                <Search className="w-3.5 h-3.5 text-[#722F37]" />
-                <span>CRYPTOGRAPHIC REGISTRY VERIFIER (VERIFY ANY SLIP SHEET OR SHA-256 FINGERPRINT)</span>
+          {/* Sleek Single-Line Provenance Verifier (Unboxed) */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-black/50">
+              <span className="flex items-center gap-1.5">
+                <Search className="w-3 h-3 text-[#722F37]" />
+                <span>Verify any Slip Sheet serial or SHA-256 digest</span>
               </span>
-              <span className="font-mono text-[9px] text-black/50">
+              <span className="hidden sm:inline text-black/40">
                 Publicly verifiable audit record
               </span>
             </div>
@@ -1017,15 +1006,15 @@ export const RightsTool: React.FC<ToolProps> = ({
                 type="text"
                 value={verifyingQuery}
                 onChange={(e) => setVerifyingQuery(e.target.value)}
-                placeholder="Enter Slip Sheet Serial (e.g. WV-SLIP-2026-9A4B-8812) or 64-char SHA-256 digest..."
-                className="flex-1 p-2.5 bg-[#fbf6f0] border-[1.5px] border-black font-mono text-xs text-black focus:outline-none focus:bg-white"
+                placeholder="Enter Slip Sheet serial (e.g. WV-SLIP-2026-9A4B-8812) or 64-char SHA-256 digest..."
+                className="flex-1 px-3.5 py-2.5 bg-[#fbf6f0]/70 border border-black/15 rounded-xs font-mono text-xs text-black placeholder:text-black/40 focus:outline-none focus:bg-white focus:border-black transition-colors"
               />
               <button
                 type="submit"
                 disabled={verifying || !verifyingQuery.trim()}
-                className="px-4 py-2 bg-black text-white hover:bg-zinc-800 font-mono text-xs uppercase font-bold border border-black cursor-pointer transition-colors disabled:opacity-40"
+                className="px-5 py-2.5 bg-[#141414] text-white hover:bg-[#722F37] rounded-xs font-mono text-[11px] uppercase tracking-wider font-semibold cursor-pointer transition-colors disabled:opacity-35 shrink-0"
               >
-                {verifying ? 'VERIFYING...' : 'VERIFY PROVENANCE'}
+                {verifying ? 'Verifying...' : 'Verify'}
               </button>
             </form>
 
@@ -1094,19 +1083,19 @@ export const RightsTool: React.FC<ToolProps> = ({
                 </button>
                 <button
                   onClick={() => setCreateSlipModal(true)}
-                  className="px-4 py-2 bg-[#722F37] hover:bg-[#58111A] text-white border border-black font-mono text-xs uppercase font-bold flex items-center gap-1.5 cursor-pointer shadow-[2px_2px_0px_#000]"
+                  className="px-4 py-2 bg-[#722F37] hover:bg-[#58111A] text-white rounded-xs font-mono text-xs uppercase font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>+ ISSUE NEW SLIP SHEET</span>
+                  <span>Issue New Slip Sheet</span>
                 </button>
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {slipSheets.map((s) => (
                 <div
                   key={s.id}
-                  className="bg-white border-[2px] border-black p-5 shadow-[3px_3px_0px_#000] space-y-4 hover:border-[#722F37] transition-all group flex flex-col justify-between"
+                  className="bg-white border border-black/15 p-5 rounded-xs space-y-4 hover:border-black/45 transition-colors group flex flex-col justify-between"
                 >
                   <div className="space-y-3">
                     {/* Top Row: Serial + Status Stamp */}

@@ -722,22 +722,22 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
         {isSidebarOpen && (
           <aside className="w-80 lg:w-96 shrink-0 border-r-[2.5px] border-black bg-[#fbf6f0] flex flex-col h-full overflow-y-auto select-none">
             {/* Back to Project Cover Bar */}
-            <div className="p-3 border-b-[2px] border-black bg-white flex items-center justify-between">
+            <div className="px-4 py-3 border-b border-black/10 bg-[#fbf6f0] flex items-center justify-between">
               <button
                 onClick={onBackToProjects}
-                className="flex items-center gap-1.5 font-mono text-xs uppercase font-bold text-black hover:text-black/70 cursor-pointer transition-colors"
+                className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-black/70 hover:text-black cursor-pointer transition-colors"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                <span>&larr; Project Cover</span>
+                <span>Projects</span>
               </button>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-0.5">
                 <button
                   onClick={() => {
                     setSearchModalOpen(true);
                     setSearchQuery('');
                     setSearchResults([]);
                   }}
-                  className="p-1 hover:bg-black hover:text-white border border-black cursor-pointer transition-colors"
+                  className="p-1.5 text-black/60 hover:text-black hover:bg-black/5 rounded-sm cursor-pointer transition-colors"
                   title="Search All 12 Modules"
                 >
                   <Search className="w-3.5 h-3.5" />
@@ -747,28 +747,28 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
                     setActivityModalOpen(true);
                     loadActivities();
                   }}
-                  className="p-1 hover:bg-black hover:text-white border border-black cursor-pointer transition-colors"
+                  className="p-1.5 text-black/60 hover:text-black hover:bg-black/5 rounded-sm cursor-pointer transition-colors"
                   title="Activity Log"
                 >
                   <History className="w-3.5 h-3.5" />
                 </button>
                 <button
                   onClick={() => setDiscussionsModalOpen(true)}
-                  className="p-1 hover:bg-black hover:text-white border border-black cursor-pointer transition-colors"
+                  className="p-1.5 text-black/60 hover:text-black hover:bg-black/5 rounded-sm cursor-pointer transition-colors"
                   title="Project Discussions"
                 >
                   <MessageSquare className="w-3.5 h-3.5" />
                 </button>
                 <button
                   onClick={handleLockWorkspace}
-                  className="p-1 hover:bg-black hover:text-white border border-black cursor-pointer transition-colors flex items-center justify-center"
+                  className="p-1.5 text-black/60 hover:text-black hover:bg-black/5 rounded-sm cursor-pointer transition-colors flex items-center justify-center"
                   title="Lock Workspace & Log Out"
                 >
                   <Lock className="w-3.5 h-3.5" />
                 </button>
                 <button
                   onClick={() => setIsSidebarOpen(false)}
-                  className="p-1 hover:bg-black hover:text-white border border-black cursor-pointer transition-colors flex items-center justify-center"
+                  className="p-1.5 text-black/60 hover:text-black hover:bg-black/5 rounded-sm cursor-pointer transition-colors flex items-center justify-center"
                   title="Hide Sidebar"
                 >
                   <PanelLeftClose className="w-3.5 h-3.5" />
@@ -777,67 +777,62 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
             </div>
 
           {/* Project Summary Card */}
-          <div className="p-4 border-b-[2px] border-black bg-[#fbf6f0] space-y-2">
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-[9px] uppercase px-1.5 py-0.5 bg-black text-white font-bold">
-                {project.project_type}
-              </span>
-              <span className="font-mono text-[9px] uppercase px-1.5 py-0.5 border border-black font-bold text-black">
-                {project.status || 'Active'}
-              </span>
-              <span className="font-mono text-[9px] text-black/60 uppercase ml-auto">
-                [{userRole}]
-              </span>
+          <div className="px-4 py-4 border-b border-black/10 bg-[#fbf6f0] space-y-2.5">
+            <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-black/55">
+              <span className="font-semibold text-black">{project.project_type}</span>
+              <span>&middot;</span>
+              <span>{project.status || 'Active'}</span>
+              <span className="ml-auto text-black/45">{userRole}</span>
             </div>
             <h2 className="font-fun font-bold text-xl text-black leading-tight">
               {project.title}
             </h2>
             {project.description && (
-              <p className="font-fun italic text-xs text-black/75 line-clamp-2 leading-snug">
+              <p className="font-fun italic text-xs text-black/65 line-clamp-2 leading-relaxed">
                 {project.description}
               </p>
             )}
 
             {/* Crew Avatars */}
-            <div className="flex items-center gap-2 pt-1 border-t border-black/15">
+            <div className="flex items-center gap-2 pt-2 border-t border-black/10">
               <div className="flex items-center gap-1">
                 {members.slice(0, 4).map((m) => (
                   <MonogramSeal key={m.id} name={m.name} size="xs" />
                 ))}
               </div>
-              <span className="font-mono text-[10px] text-black/70">
+              <span className="font-mono text-[10px] text-black/55">
                 {members.length} Collaborator{members.length !== 1 ? 's' : ''}
               </span>
             </div>
 
-            {/* Covenant Status Badge */}
-            <div className="pt-2 border-t border-black/15 flex items-center justify-between">
-              <span className="font-mono text-[10px] text-black/60 uppercase font-bold">
-                COVENANT:
+            {/* Covenant Status */}
+            <div className="pt-2 border-t border-black/10 flex items-center justify-between">
+              <span className="font-mono text-[10px] text-black/45 uppercase tracking-wider">
+                Covenant
               </span>
               {isCovenantRatified ? (
-                <span className="inline-flex items-center gap-1 font-mono text-[9px] uppercase font-bold px-2 py-0.5 bg-[#2D7A4C]/15 border border-[#2D7A4C] text-[#2D7A4C]">
-                  <CheckCircle className="w-3 h-3" /> RATIFIED
+                <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase font-semibold text-[#1F6E43]">
+                  <CheckCircle className="w-3 h-3" /> Ratified
                 </span>
               ) : isCovenantSignedByMe ? (
-                <span className="inline-flex items-center gap-1 font-mono text-[9px] uppercase font-bold px-2 py-0.5 bg-black/10 border border-black text-black">
-                  <FileSignature className="w-3 h-3" /> SIGNED &middot; PENDING CREW
+                <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase font-semibold text-black/75">
+                  <FileSignature className="w-3 h-3" /> Signed &middot; Pending Crew
                 </span>
               ) : (
                 <button
                   onClick={() => setActiveModule('03_AGREEMENT')}
-                  className="inline-flex items-center gap-1 font-mono text-[9px] uppercase font-bold px-2 py-0.5 bg-[#C84B31] text-white border border-black hover:bg-black transition-colors cursor-pointer animate-pulse"
+                  className="inline-flex items-center gap-1 font-mono text-[10px] uppercase font-semibold text-[#722F37] hover:underline cursor-pointer"
                 >
-                  <AlertTriangle className="w-3 h-3" /> SIGN REQUIRED &rarr;
+                  <AlertTriangle className="w-3 h-3" /> Sign Required &rarr;
                 </button>
               )}
             </div>
 
             {/* Team Discussions Launcher */}
-            <div className="pt-2 border-t border-black/15">
+            <div className="pt-1">
               <button
                 onClick={() => setDiscussionsModalOpen(true)}
-                className="w-full py-1.5 px-2 bg-white hover:bg-black hover:text-white border border-black font-mono text-[10px] uppercase font-bold text-black flex items-center justify-center gap-1.5 cursor-pointer transition-colors shadow-[1px_1px_0px_#000]"
+                className="w-full py-2 px-3 bg-white hover:bg-black hover:text-white border border-black/15 hover:border-black rounded-xs font-mono text-[10px] uppercase tracking-wider font-semibold text-black flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
               >
                 <MessageSquare className="w-3.5 h-3.5" />
                 <span>Team Discussions</span>
@@ -846,25 +841,22 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
           </div>
 
           {/* Tools Column Header */}
-          <div className="px-4 py-2.5 bg-black text-white flex items-center justify-between font-mono text-[10px] uppercase tracking-wider font-bold">
-            <span className="flex items-center gap-1.5">
-              <Layers className="w-3.5 h-3.5 text-white" />
-              Workspace Modules
+          <div className="px-4 py-2.5 border-b border-black/10 bg-[#fbf6f0] flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.12em] text-black/50">
+            <span className="flex items-center gap-1.5 font-semibold">
+              <Layers className="w-3 h-3 text-black/45" />
+              Modules &middot; 00&ndash;12
             </span>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setActiveModule('CUSTOM_WORKSPACE')}
-                className="px-2 py-0.5 bg-[#722F37] hover:bg-[#58111A] text-white border border-white/40 font-mono text-[9px] uppercase font-bold flex items-center gap-1 cursor-pointer transition-colors shadow-[1px_1px_0px_#fff]"
-                title="Open Custom Workspace & Atelier"
-              >
-                <span>+ WORKSPACE</span>
-              </button>
-              <span className="text-white/70">00 &ndash; 12</span>
-            </div>
+            <button
+              onClick={() => setActiveModule('CUSTOM_WORKSPACE')}
+              className="text-[#722F37] hover:underline font-semibold cursor-pointer"
+              title="Open Custom Workspace & Atelier"
+            >
+              + Custom
+            </button>
           </div>
 
-          {/* The 13 Tool Navigation Items */}
-          <div className="flex-1 divide-y divide-black/15 overflow-y-auto">
+          {/* The 13 Tool Navigation Items (Clean Monograph Table of Contents) */}
+          <div className="flex-1 divide-y divide-black/6 overflow-y-auto bg-[#fbf6f0]/60">
             {MODULES.map((m) => {
               const isSelected = (activeModule || '00_PROJECT') === m.key;
               const hasPendingAction = pendingActions.some(a => a.link_tool?.toLowerCase() === m.title.toLowerCase());
@@ -873,53 +865,49 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
                 <button
                   key={m.key}
                   onClick={() => setActiveModule(m.key)}
-                  className={`w-full p-3.5 text-left transition-all flex items-center justify-between group cursor-pointer focus:outline-none ${
+                  className={`w-full px-4 py-3 text-left transition-colors flex items-center justify-between group cursor-pointer focus:outline-none ${
                     isSelected
-                      ? 'bg-black text-white border-l-4 border-l-white'
-                      : 'bg-[#fbf6f0] text-black hover:bg-white'
+                      ? 'bg-white text-black border-l-[3px] border-l-black'
+                      : 'text-black/75 hover:bg-white/70 hover:text-black border-l-[3px] border-l-transparent'
                   }`}
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-baseline gap-3 min-w-0">
                     <span
-                      className={`font-mono text-xs font-bold px-2 py-0.5 border border-black shrink-0 ${
+                      className={`font-mono text-[11px] shrink-0 ${
                         isSelected
-                          ? 'bg-zinc-800 text-white'
-                          : 'bg-black text-white group-hover:bg-zinc-800'
+                          ? 'text-black font-bold'
+                          : 'text-black/35 group-hover:text-black/60'
                       }`}
                     >
                       {m.num}
                     </span>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <h4 className="font-arthouse font-bold text-xs uppercase tracking-wider truncate">
+                        <h4 className={`font-mono text-xs uppercase tracking-[0.06em] truncate ${isSelected ? 'font-bold text-black' : 'font-medium'}`}>
                           {m.title}
                         </h4>
-                        {m.isSensitive && workspace?.sensitive_lock_enabled && !isSensitiveUnlocked && (
-                          <Lock className="w-2.5 h-2.5 text-[#C84B31] shrink-0" title="Restricted Sensitive Record" />
+                        {m.isSensitive && Boolean(workspace?.sensitive_lock_enabled) && !isSensitiveUnlocked && (
+                          <Lock className="w-2.5 h-2.5 text-[#722F37] shrink-0" title="Restricted Sensitive Record" />
                         )}
                         {m.key === '03_AGREEMENT' && !isCovenantSignedByMe && (
-                          <span className="px-1.5 py-0.5 bg-[#C84B31] text-white font-mono text-[8px] uppercase font-bold">
-                            SIGN
+                          <span className="font-mono text-[9px] uppercase font-bold text-[#722F37]">
+                            &bull; Sign
                           </span>
                         )}
                         {hasPendingAction && (
-                          <span className="w-2 h-2 rounded-full bg-[#C84B31] shrink-0" title="Action pending in this module" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#722F37] shrink-0" title="Action pending in this module" />
                         )}
                       </div>
-                      <p
-                        className={`font-fun italic text-[11px] truncate ${
-                          isSelected ? 'text-white/75' : 'text-black/60'
-                        }`}
-                      >
+                      <p className="font-fun italic text-[11px] truncate text-black/50 mt-0.5">
                         {m.subtitle}
                       </p>
                     </div>
                   </div>
                   <ChevronRight
-                    className={`w-4 h-4 shrink-0 transition-transform ${
+                    className={`w-3.5 h-3.5 shrink-0 transition-transform ${
                       isSelected
-                        ? 'text-white translate-x-1'
-                        : 'text-black/30 group-hover:text-black group-hover:translate-x-0.5'
+                        ? 'text-black translate-x-0.5'
+                        : 'text-black/20 group-hover:text-black/50'
                     }`}
                   />
                 </button>
@@ -927,35 +915,25 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
             })}
           </div>
 
-          {/* Sticky Wine Red Custom Workspace Pinned at Bottom of Sidebar */}
-          <div className="p-2.5 bg-[#fbf6f0] border-t-[2px] border-black shrink-0">
+          {/* Quiet Custom Workspace Action at Bottom of Sidebar */}
+          <div className="p-3 bg-[#fbf6f0] border-t border-black/10 shrink-0">
             <button
               onClick={() => setActiveModule('CUSTOM_WORKSPACE')}
-              className={`w-full p-3 text-left transition-all flex items-center justify-between group cursor-pointer focus:outline-none border-[2px] border-black shadow-[2px_2px_0px_#000] ${
+              className={`w-full px-3.5 py-2.5 text-left transition-colors flex items-center justify-between group cursor-pointer focus:outline-none rounded-xs ${
                 activeModule === 'CUSTOM_WORKSPACE'
-                  ? 'bg-[#58111A] text-white ring-2 ring-white'
+                  ? 'bg-[#58111A] text-white'
                   : 'bg-[#722F37] text-white hover:bg-[#58111A]'
               }`}
             >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="font-mono text-xs font-bold px-2 py-0.5 bg-white text-[#722F37] border border-black shrink-0">
-                  +
-                </span>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <h4 className="font-arthouse font-bold text-xs uppercase tracking-wider truncate text-white">
-                      + ADD WORKSPACE
-                    </h4>
-                    <span className="px-1.5 py-0.2 bg-white/20 text-white font-mono text-[8px] uppercase font-bold shrink-0">
-                      OPEN
-                    </span>
-                  </div>
-                  <p className="font-fun italic text-[11px] truncate text-white/80">
-                    Freeform docs, uploads &amp; practice
-                  </p>
-                </div>
+              <div className="min-w-0">
+                <h4 className="font-mono font-semibold text-[11px] uppercase tracking-wider truncate text-white">
+                  + Custom Workspace
+                </h4>
+                <p className="font-fun italic text-[11px] truncate text-white/75">
+                  Freeform docs, uploads &amp; practice
+                </p>
               </div>
-              <ChevronRight className="w-4 h-4 text-white/70 group-hover:text-white group-hover:translate-x-0.5 shrink-0 transition-transform" />
+              <ChevronRight className="w-3.5 h-3.5 text-white/75 group-hover:translate-x-0.5 shrink-0 transition-transform" />
             </button>
           </div>
         </aside>
@@ -1024,43 +1002,38 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
             </div>
           )}
 
-          {/* Active Tool Top Masthead */}
-          <div className="p-4 border-b-[2.5px] border-black bg-[#fbf6f0] flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
-            <div className="flex items-center gap-3">
+          {/* Active Tool Top Bar (Quiet, Slim, Uncluttered) */}
+          <div className="px-6 py-3 border-b border-black/10 bg-[#fbf6f0]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-3 min-w-0">
               {!isSidebarOpen && (
                 <button
                   onClick={() => setIsSidebarOpen(true)}
-                  className="p-1.5 bg-black text-white hover:bg-zinc-800 border border-black cursor-pointer transition-colors flex items-center gap-1.5 font-mono text-[10px] uppercase font-bold shrink-0"
-                  title="Show Sidebar"
+                  className="px-2.5 py-1.5 bg-white text-black hover:bg-black hover:text-white border border-black/20 rounded-xs cursor-pointer transition-colors flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider shrink-0"
+                  title="Show Modules Sidebar"
                 >
                   <PanelLeftOpen className="w-3.5 h-3.5" />
                   <span>Modules</span>
                 </button>
               )}
-              <span className={`font-mono text-sm font-bold px-2.5 py-1 border-[2px] border-black ${
-                currentMod?.key === 'CUSTOM_WORKSPACE' ? 'bg-[#722F37] text-white' : 'bg-black text-white'
-              }`}>
+              <span className="font-mono text-xs text-black/40 tracking-wider shrink-0">
                 {currentMod?.num}
               </span>
-              <div>
-                <h1 className="font-arthouse font-bold text-lg lg:text-xl uppercase tracking-wider text-black">
+              <div className="flex items-baseline gap-2.5 min-w-0">
+                <h1 className="font-arthouse font-bold text-base lg:text-lg uppercase tracking-wider text-black shrink-0">
                   {currentMod?.title}
                 </h1>
-                <p className="font-fun italic text-xs text-black/75">
+                <span className="hidden md:inline font-fun italic text-xs text-black/50 truncate">
                   {currentMod?.subtitle}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2 font-mono text-[10px] text-black/60 uppercase">
-                <span>PROJECT:</span>
-                <span className="font-bold text-black border-b border-black">
-                  {project.title}
                 </span>
               </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="hidden lg:inline font-mono text-[10px] text-black/45 uppercase tracking-wider mr-2">
+                Project: <strong className="text-black/80 font-semibold">{project.title}</strong>
+              </span>
               <button
                 onClick={() => setDiscussionsModalOpen(true)}
-                className="px-2.5 py-1 bg-white hover:bg-black hover:text-white text-black font-mono text-[10px] font-bold uppercase border border-black transition-colors flex items-center gap-1.5 cursor-pointer shadow-[1px_1px_0px_#000]"
+                className="px-2.5 py-1.5 bg-white hover:bg-black hover:text-white text-black/75 font-mono text-[10px] uppercase tracking-wider border border-black/15 rounded-xs transition-colors flex items-center gap-1.5 cursor-pointer"
                 title="Open Team Project Discussions"
               >
                 <MessageSquare className="w-3 h-3" />
@@ -1074,17 +1047,18 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
                       activeToolScrollRef.current.scrollTo({ top: 0, behavior: 'smooth' });
                     }
                   }}
-                  className="w-7 h-7 rounded-full bg-[#722F37] hover:bg-[#58111A] text-white flex items-center justify-center shadow-[1px_1px_0px_#000] border border-black cursor-pointer transition-all hover:scale-105"
+                  className="px-2.5 py-1.5 bg-white hover:bg-[#722F37] hover:text-white hover:border-[#722F37] text-black/75 border border-black/15 rounded-xs flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider cursor-pointer transition-colors"
                   title={`Next Tool: ${nextModule.num} ${nextModule.title}`}
                   aria-label={`Next Tool: ${nextModule.num} ${nextModule.title}`}
                 >
-                  <ArrowRight className="w-3.5 h-3.5 text-white" />
+                  <span className="hidden xl:inline">{nextModule.title}</span>
+                  <ArrowRight className="w-3 h-3" />
                 </button>
               )}
-              {workspace?.sensitive_lock_enabled && isSensitiveUnlocked && (
+              {Boolean(workspace?.sensitive_lock_enabled) && isSensitiveUnlocked && (
                 <button
                   onClick={handleRelockSensitive}
-                  className="px-2 py-1 bg-white hover:bg-black hover:text-white font-mono text-[9px] font-bold uppercase border border-black cursor-pointer transition-colors"
+                  className="px-2.5 py-1.5 bg-white hover:bg-black hover:text-white font-mono text-[10px] uppercase tracking-wider border border-black/15 rounded-xs cursor-pointer transition-colors"
                   title="Lock Sensitive Modules (02, 03, 08, 09, 10)"
                 >
                   Lock Sensitive
@@ -1092,19 +1066,21 @@ export const ProjectSpace: React.FC<ProjectSpaceProps> = ({
               )}
               <button
                 onClick={handleLockWorkspace}
-                className="px-2.5 py-1 bg-black text-white hover:bg-zinc-800 font-mono text-[10px] font-bold uppercase border border-black transition-colors flex items-center gap-1.5 cursor-pointer shadow-[1px_1px_0px_#000]"
+                className="px-2.5 py-1.5 bg-[#141414] text-white hover:bg-[#722F37] font-mono text-[10px] uppercase tracking-wider rounded-xs transition-colors flex items-center gap-1.5 cursor-pointer"
                 title="Lock Workspace and Log Out of Session"
               >
                 <Lock className="w-3 h-3 text-white" />
-                <span>Lock Workspace</span>
+                <span>Lock</span>
               </button>
             </div>
           </div>
 
-          {/* Active Tool Component View */}
-          <div ref={activeToolScrollRef} className="flex-1 p-4 lg:p-6 overflow-y-auto">
-            {renderActiveTool()}
-            {renderEndOfToolNavigation()}
+          {/* Active Tool Component View (Generous Editorial Margins) */}
+          <div ref={activeToolScrollRef} className="flex-1 px-6 py-7 lg:px-10 lg:py-8 overflow-y-auto">
+            <div className="max-w-6xl mx-auto">
+              {renderActiveTool()}
+              {renderEndOfToolNavigation()}
+            </div>
           </div>
         </section>
 

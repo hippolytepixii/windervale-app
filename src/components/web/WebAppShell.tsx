@@ -34,28 +34,28 @@ export const WebAppShell: React.FC<WebAppShellProps> = ({
 
       {/* 2. Main Broadsheet Masthead Header (Hidden on Map & Workspace so windervale heading & subtitle take NO space) */}
       {!hideBroadsheetHeader && (
-        <header className="w-full bg-white border-b-[2.5px] border-black pt-5 pb-4 px-4 sm:px-6 lg:px-8">
+        <header className="w-full bg-[#fbf6f0] border-b border-black/12 pt-6 pb-5 px-4 sm:px-6 lg:px-8">
           <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-end justify-between gap-4">
             {/* Masthead Left: Brand & Manifesto */}
             <div className="space-y-1.5">
               <div className="flex items-baseline gap-3">
-                <h1 className="font-brand text-4xl sm:text-5xl lg:text-6xl text-black tracking-normal leading-none lowercase whitespace-nowrap">
+                <h1 className="font-brand text-4xl sm:text-5xl text-black tracking-normal leading-none lowercase whitespace-nowrap">
                   windervale
                 </h1>
-                <span className="font-mono text-[10px] tracking-widest uppercase bg-black text-white px-2 py-0.5 font-bold">
-                  OPERATING ENVIRONMENT
+                <span className="font-mono text-[10px] tracking-[0.18em] uppercase text-black/45">
+                  Studio Operating Environment
                 </span>
               </div>
-              <p className="font-fun italic text-sm sm:text-base text-black/85 max-w-2xl leading-snug">
+              <p className="font-fun italic text-sm text-black/65 max-w-2xl leading-relaxed">
                 Find people worth making things with. Meet them. Connect. Make something together. Keep the work protected and documented.
               </p>
             </div>
 
-            {/* Masthead Right: Practitioner Monograph Pill */}
+            {/* Masthead Right: Clean Unboxed Practitioner Signature */}
             {user && (
-              <div className="flex items-center gap-3 p-3 bg-[#fbf6f0] border-[2px] border-black shrink-0">
+              <div className="flex items-center gap-3 shrink-0">
                 {profile?.avatar_url && profile?.avatar_public !== 0 ? (
-                  <div className="w-11 h-11 border-[1.5px] border-black bg-black shrink-0 overflow-hidden">
+                  <div className="w-10 h-10 rounded-full border border-black/20 bg-black shrink-0 overflow-hidden">
                     <img
                       src={profile.avatar_url}
                       alt={user.name}
@@ -74,12 +74,11 @@ export const WebAppShell: React.FC<WebAppShellProps> = ({
                     <span className="font-fun font-bold text-sm text-black leading-tight">
                       {user.name}
                     </span>
-                    {/* Verified Fellow Badge */}
-                    <span className="bg-black text-white border border-black font-mono text-[8px] font-bold px-1.5 py-0.5 uppercase tracking-wider">
-                      VERIFIED PRAXIS
+                    <span className="font-mono text-[9px] uppercase tracking-wider text-[#1F6E43] font-semibold">
+                      &middot; Verified
                     </span>
                   </div>
-                  <p className="font-mono text-[10px] text-black/70">
+                  <p className="font-mono text-[10px] text-black/55">
                     {profile?.location || 'Registered Base'} &middot; {profile?.disciplines?.[0] || 'Independent Practitioner'}
                   </p>
                 </div>
@@ -89,7 +88,7 @@ export const WebAppShell: React.FC<WebAppShellProps> = ({
         </header>
       )}
 
-      {/* 3. Easy Desktop Navigation Ribbon */}
+      {/* 3. Quiet Editorial Desktop Navigation Ribbon */}
       <WebNavRibbon
         activeTab={activeTab}
         onSelectTab={onSelectTab}
@@ -100,11 +99,13 @@ export const WebAppShell: React.FC<WebAppShellProps> = ({
         showBrandLogo={hideBroadsheetHeader}
       />
 
-      {/* 4. Expansive Broadsheet Content Canvas */}
-      <main className={`flex-1 w-full bg-white text-black relative flex flex-col ${
+      {/* 4. Expansive Editorial Content Canvas */}
+      <main className={`wv-quiet-editorial flex-1 w-full bg-white text-black relative flex flex-col ${
         isMapTab
-          ? 'max-w-none border-x-0 h-[calc(100vh-53px)] overflow-hidden'
-          : 'max-w-7xl mx-auto border-x-[2.5px] border-black'
+          ? 'max-w-none h-[calc(100vh-56px)] overflow-hidden'
+          : isWorkspaceTab
+            ? 'max-w-none'
+            : 'max-w-7xl mx-auto'
       }`}>
         <div className="flex-1 flex flex-col relative h-full">
           {children}
@@ -113,7 +114,7 @@ export const WebAppShell: React.FC<WebAppShellProps> = ({
 
       {/* 5. Bottom Editorial Colophon / Footer (Hidden on Map & Workspace so workspace has full vertical space) */}
       {!hideBroadsheetHeader && (
-        <footer className="w-full bg-[#fbf6f0] border-t-[2.5px] border-black py-4 px-4 sm:px-6 lg:px-8 font-mono text-[10px] text-black/75">
+        <footer className="w-full bg-[#fbf6f0] border-t border-black/12 py-4 px-4 sm:px-6 lg:px-8 font-mono text-[10px] text-black/55">
           <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="font-bold text-black uppercase">WINDERVALE</span>

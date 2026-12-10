@@ -69,154 +69,131 @@
   z-index: 999;
 }
 
-/* Hard Edged Editorial Buttons - Arthouse 90s */
+/* Refined Editorial Buttons - Quiet Print Monograph */
 .btn-editorial {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  font-family: var(--font-arthouse);
-  font-weight: 700;
+  gap: 0.45rem;
+  font-family: var(--font-mono);
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 0.65rem 1.25rem;
-  border: 2px solid #000000;
-  background-color: #000000;
+  letter-spacing: 0.08em;
+  padding: 0.55rem 1.1rem;
+  border: 1px solid #141414;
+  background-color: #141414;
   color: #ffffff;
-  /* box-shadow removed for bold borders */
-  transition: all 0.15s ease-in-out;
-  border-radius: 0px;
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+  border-radius: 2px;
 }
 .btn-editorial:hover {
-  background-color: #ffffff;
-  color: #000000;
-  transform: translate(-1px, -1px);
-  /* box-shadow removed for bold borders */
+  background-color: #2e2e2e;
+  border-color: #2e2e2e;
+  color: #ffffff;
 }
 .btn-editorial:active {
-  transform: translate(1px, 1px);
-  /* box-shadow removed for bold borders */
+  background-color: #000000;
 }
 
-/* Replaced btn-editorial-wine with Arthouse Stark Black */
 .btn-editorial-wine {
-  border: 2.5px solid #000000;
-  background-color: #000000;
+  border: 1px solid #141414;
+  background-color: #141414;
   color: #ffffff;
-  /* box-shadow removed for bold borders */
-  font-weight: 800;
-  font-family: var(--font-arthouse);
+  font-weight: 600;
+  font-family: var(--font-mono);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  transition: all 0.15s ease-in-out;
+  letter-spacing: 0.08em;
+  border-radius: 2px;
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
 }
 .btn-editorial-wine:hover {
-  background-color: #ffffff;
-  color: #000000;
-  transform: translate(-2px, -2px);
-  /* box-shadow removed for bold borders */
-}
-.btn-editorial-wine:active {
-  transform: translate(0px, 0px);
-  /* box-shadow removed for bold borders */
+  background-color: #722F37;
+  border-color: #722F37;
+  color: #ffffff;
 }
 
 .btn-editorial-cobalt {
-  border: 2.5px solid #000000;
+  border: 1px solid #1a3db8;
   background-color: #1a3db8;
   color: #ffffff;
-  /* box-shadow removed for bold borders */
+  border-radius: 2px;
 }
 .btn-editorial-cobalt:hover {
   background-color: #0e2675;
-  transform: translate(-1px, -1px);
-  /* box-shadow removed for bold borders */
 }
 
 .btn-editorial-mustard {
-  border: 2.5px solid #000000;
+  border: 1px solid rgba(0, 0, 0, 0.25);
   background-color: #d69e2e;
   color: #000000;
-  font-weight: 800;
-  /* box-shadow removed for bold borders */
+  font-weight: 700;
+  border-radius: 2px;
 }
 .btn-editorial-mustard:hover {
   background-color: #e5b045;
-  transform: translate(-1px, -1px);
-  /* box-shadow removed for bold borders */
 }
 
 .btn-editorial-terracotta {
-  border: 2.5px solid #000000;
+  border: 1px solid #c6532b;
   background-color: #c6532b;
   color: #ffffff;
-  /* box-shadow removed for bold borders */
+  border-radius: 2px;
 }
 .btn-editorial-terracotta:hover {
-  background-color: #d95b30;
-  transform: translate(-1px, -1px);
-  /* box-shadow removed for bold borders */
+  background-color: #b04622;
 }
 
 .btn-editorial-rose {
-  border: 2.5px solid #000000;
-  background-color: #000000;
+  border: 1px solid #141414;
+  background-color: #141414;
   color: #ffffff;
-  font-weight: 800;
-  /* box-shadow removed for bold borders */
+  font-weight: 600;
+  border-radius: 2px;
 }
 .btn-editorial-rose:hover {
-  background-color: #ffffff;
-  color: #000000;
-  transform: translate(-1px, -1px);
-  /* box-shadow removed for bold borders */
+  background-color: #722F37;
+  border-color: #722F37;
 }
 
 .btn-editorial-ivory {
-  border: 2.5px solid #000000;
+  border: 1px solid rgba(0, 0, 0, 0.22);
   background-color: #fbf6f0;
-  color: #000000;
-  font-weight: 800;
-  /* box-shadow removed for bold borders */
+  color: #141414;
+  font-weight: 600;
+  border-radius: 2px;
 }
 .btn-editorial-ivory:hover {
   background-color: #ffffff;
-  transform: translate(-1px, -1px);
-  /* box-shadow removed for bold borders */
+  border-color: #141414;
 }
 
-/* Tactile Editorial Poster Button */
+/* Editorial Primary Button */
 .btn-editorial-poster {
   font-family: var(--font-fun);
-  font-size: 1.05rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  background-color: #000000;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  background-color: #141414;
   color: #ffffff;
-  border: 2.5px solid #000000;
-  padding: 1rem 1.75rem;
-  /* box-shadow removed for bold borders */
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  border: 1px solid #141414;
+  padding: 0.85rem 1.65rem;
+  border-radius: 2px;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.75rem;
+  gap: 0.65rem;
 }
 .btn-editorial-poster:hover {
-  background-color: #ffffff;
-  color: #000000;
-  transform: translate(-2px, -2px);
-  /* box-shadow removed for bold borders */
-}
-.btn-editorial-poster:active {
-  transform: translate(0px, 0px);
-  /* box-shadow removed for bold borders */
+  background-color: #722F37;
+  border-color: #722F37;
+  color: #ffffff;
 }
 
 /* Designed Editorial Block Object */
 .editorial-block {
-  border-radius: 0px;
+  border-radius: 2px;
   position: relative;
   transition: all 0.2s ease;
 }
@@ -224,17 +201,69 @@
 /* Paper Surface Panel */
 .panel-paper {
   background-color: #fbf6f0;
-  color: #000000;
-  border: 2.5px solid #000000;
-  /* box-shadow removed for bold borders */
+  color: #141414;
+  border: 1px solid rgba(0, 0, 0, 0.14);
 }
 
 /* Deep Ink Panel */
 .panel-ink {
-  background-color: #000000;
+  background-color: #141414;
   color: #fbf6f0;
-  border: 2.5px solid #000000;
-  /* box-shadow removed for bold borders */
+  border: 1px solid #141414;
+}
+
+/* Global Quiet Editorial Refinement Layer across Workspace & App Views
+   Softens heavy brutalist 2px/2.5px black boxes & hard offset shadows into
+   calm, legible 1px print-monograph hairlines without touching layout logic. */
+.wv-quiet-editorial [class*="shadow-["] {
+  box-shadow: none !important;
+}
+.wv-quiet-editorial .border-2.border-black,
+.wv-quiet-editorial .border-\[2px\].border-black,
+.wv-quiet-editorial .border-\[2\.5px\].border-black,
+.wv-quiet-editorial .border-\[1\.5px\].border-black {
+  border-width: 1px !important;
+  border-color: rgba(0, 0, 0, 0.15) !important;
+}
+.wv-quiet-editorial .border-b-2.border-black,
+.wv-quiet-editorial .border-b-\[2px\].border-black,
+.wv-quiet-editorial .border-b-\[2\.5px\].border-black {
+  border-bottom-width: 1px !important;
+  border-bottom-color: rgba(0, 0, 0, 0.14) !important;
+}
+.wv-quiet-editorial .border-t-2.border-black,
+.wv-quiet-editorial .border-t-\[2px\].border-black,
+.wv-quiet-editorial .border-t-\[2\.5px\].border-black {
+  border-top-width: 1px !important;
+  border-top-color: rgba(0, 0, 0, 0.14) !important;
+}
+.wv-quiet-editorial .border-r-2.border-black,
+.wv-quiet-editorial .border-r-\[2px\].border-black,
+.wv-quiet-editorial .border-r-\[2\.5px\].border-black {
+  border-right-width: 1px !important;
+  border-right-color: rgba(0, 0, 0, 0.13) !important;
+}
+.wv-quiet-editorial .border-l-2.border-black,
+.wv-quiet-editorial .border-l-\[2px\].border-black {
+  border-left-width: 1px !important;
+  border-left-color: rgba(0, 0, 0, 0.15) !important;
+}
+.wv-quiet-editorial .border.border-black {
+  border-color: rgba(0, 0, 0, 0.18) !important;
+}
+.wv-quiet-editorial .divide-black > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(0, 0, 0, 0.1) !important;
+}
+/* Keep deliberate active editorial underlines crisp */
+.wv-quiet-editorial .wv-tab-active {
+  border-bottom-width: 2px !important;
+  border-bottom-color: #141414 !important;
+}
+/* Keep form inputs tactile and clearly legible on focus */
+.wv-quiet-editorial input:focus,
+.wv-quiet-editorial textarea:focus,
+.wv-quiet-editorial select:focus {
+  border-color: #141414 !important;
 }
 
 /* Animations */
