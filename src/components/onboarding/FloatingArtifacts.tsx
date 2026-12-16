@@ -505,3 +505,246 @@ export const ArtifactFountainNib: React.FC<ArtifactProps> = ({ className = 'w-32
   </svg>
 );
 
+/**
+ * 9. Miniature Glossy Cinema Clapperboard Slate
+ * Matte obsidian acrylic slate with bone-white and dusty-rose diagonal clapper bars & chrome hinge.
+ */
+export const ArtifactClapperSlate: React.FC<ArtifactProps> = ({ className = 'w-32 h-32' }) => (
+  <svg viewBox="0 0 190 175" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+    <defs>
+      <linearGradient id="clapBody" x1="22" y1="62" x2="168" y2="160" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="#23232D" />
+        <stop offset="55%" stopColor="#121218" />
+        <stop offset="100%" stopColor="#09090D" />
+      </linearGradient>
+      <linearGradient id="clapSheen" x1="22" y1="62" x2="110" y2="145" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.2" />
+        <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+      </linearGradient>
+      <filter id="clapShadow" x="-15%" y="-15%" width="135%" height="135%">
+        <feDropShadow dx="0" dy="14" stdDeviation="10" floodColor="#000000" floodOpacity="0.65" />
+      </filter>
+    </defs>
+
+    <g filter="url(#clapShadow)">
+      {/* Upper Angled Clapper Stick (slightly open!) */}
+      <g transform="rotate(-14 26 62)">
+        <rect x="24" y="34" width="142" height="24" rx="5" fill="#181820" stroke="#E8C5C8" strokeOpacity="0.4" strokeWidth="1.2" />
+        <path d="M40 34 H58 L48 58 H30 Z" fill="#F2ECE4" />
+        <path d="M74 34 H92 L82 58 H64 Z" fill="#E8C5C8" />
+        <path d="M108 34 H126 L116 58 H98 Z" fill="#F2ECE4" />
+        <path d="M142 34 H160 L150 58 H132 Z" fill="#9BA8FF" />
+      </g>
+
+      {/* Main Lower Slate Body */}
+      <rect x="22" y="64" width="146" height="94" rx="10" fill="url(#clapBody)" stroke="#FFFFFF" strokeOpacity="0.22" strokeWidth="1.2" />
+
+      {/* Stationary Top Stripe Bar */}
+      <rect x="22" y="64" width="146" height="22" rx="4" fill="#16161E" />
+      <path d="M36 64 H54 L64 86 H46 Z" fill="#F2ECE4" />
+      <path d="M70 64 H88 L98 86 H80 Z" fill="#E8C5C8" />
+      <path d="M104 64 H122 L132 86 H114 Z" fill="#F2ECE4" />
+      <path d="M138 64 H156 L166 86 H148 Z" fill="#9BA8FF" />
+
+      {/* Minimalist Chalk Marks on Slate */}
+      <line x1="36" y1="106" x2="154" y2="106" stroke="#F2ECE4" strokeOpacity="0.22" strokeWidth="1.2" />
+      <line x1="36" y1="128" x2="154" y2="128" stroke="#F2ECE4" strokeOpacity="0.22" strokeWidth="1.2" />
+      <line x1="95" y1="106" x2="95" y2="148" stroke="#F2ECE4" strokeOpacity="0.22" strokeWidth="1.2" />
+      <line x1="42" y1="98" x2="82" y2="98" stroke="#E8C5C8" strokeOpacity="0.7" strokeWidth="2.4" strokeLinecap="round" />
+      <line x1="42" y1="118" x2="72" y2="118" stroke="#9BA8FF" strokeOpacity="0.6" strokeWidth="2.2" strokeLinecap="round" />
+      <line x1="106" y1="118" x2="138" y2="118" stroke="#F2ECE4" strokeOpacity="0.55" strokeWidth="2.2" strokeLinecap="round" />
+
+      {/* Chrome Hinge Rivet */}
+      <circle cx="31" cy="75" r="4.5" fill="#DCE2F0" stroke="#090909" strokeWidth="1.2" />
+
+      {/* Diagonal Acrylic Sheen */}
+      <path d="M22 74 C22 68 26 64 32 64 H104 L42 158 H32 C26 158 22 154 22 148 V74 Z" fill="url(#clapSheen)" />
+    </g>
+  </svg>
+);
+
+/**
+ * 10. Archival Studio Letter Sealed with Glossy Oxblood Wax Seal
+ * Warm bone folded parchment envelope with dimensional crimson wax seal.
+ */
+export const ArtifactWaxSealLetter: React.FC<ArtifactProps> = ({ className = 'w-32 h-24' }) => (
+  <svg viewBox="0 0 200 144" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+    <defs>
+      <linearGradient id="envPaper" x1="14" y1="14" x2="186" y2="130" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="#FFFDF9" />
+        <stop offset="55%" stopColor="#EFE8E2" />
+        <stop offset="100%" stopColor="#D6C9C4" />
+      </linearGradient>
+      <linearGradient id="envFlap" x1="14" y1="16" x2="100" y2="86" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="#FFFFFF" />
+        <stop offset="100%" stopColor="#E4D8D4" />
+      </linearGradient>
+      <radialGradient id="waxSeal" cx="35%" cy="32%" r="68%">
+        <stop offset="0%" stopColor="#B83347" />
+        <stop offset="55%" stopColor="#7A1F2B" />
+        <stop offset="100%" stopColor="#3B0B13" />
+      </radialGradient>
+      <filter id="envShadow" x="-15%" y="-15%" width="135%" height="140%">
+        <feDropShadow dx="0" dy="14" stdDeviation="10" floodColor="#000000" floodOpacity="0.6" />
+      </filter>
+    </defs>
+
+    <g filter="url(#envShadow)">
+      {/* Envelope Body */}
+      <rect x="14" y="16" width="172" height="112" rx="8" fill="url(#envPaper)" stroke="#FFFFFF" strokeOpacity="0.65" strokeWidth="1.2" />
+
+      {/* Fold Creases */}
+      <path d="M16 125 L82 72 M184 125 L118 72" stroke="#9B8A84" strokeOpacity="0.35" strokeWidth="1.2" />
+
+      {/* Top Triangular Flap */}
+      <path d="M18 18 L100 84 L182 18 Z" fill="url(#envFlap)" stroke="#B5A49E" strokeOpacity="0.45" strokeWidth="1.2" />
+
+      {/* Cobalt Air-Mail Stamp Corner Accent */}
+      <rect x="148" y="28" width="24" height="18" rx="2" fill="#1D39C4" fillOpacity="0.85" />
+      <rect x="152" y="32" width="16" height="10" rx="1" stroke="#F2ECE4" strokeOpacity="0.65" strokeWidth="1" />
+
+      {/* Dimensional Organic Oxblood Wax Seal */}
+      <path
+        d="M100 60 C112 59 121 67 120 79 C122 89 112 98 100 97 C89 99 79 90 80 79 C78 68 88 59 100 60 Z"
+        fill="url(#waxSeal)"
+        stroke="#E8C5C8"
+        strokeOpacity="0.35"
+        strokeWidth="1.2"
+      />
+      <circle cx="100" cy="79" r="12" stroke="#E8C5C8" strokeOpacity="0.42" strokeWidth="1.2" />
+      {/* Tiny 4-point Star Emboss on Seal */}
+      <path
+        d="M100 71 C100.8 76 103 78.2 108 79 C103 79.8 100.8 82 100 87 C99.2 82 97 79.8 92 79 C97 78.2 99.2 76 100 71 Z"
+        fill="#E8C5C8"
+        fillOpacity="0.82"
+      />
+    </g>
+  </svg>
+);
+
+/**
+ * 11. Sculptural Cobalt & Pearl Ceramic Studio Vessel
+ * Glossy avant-garde modernist ceramic art vessel with organic silhouette & glaze sheen.
+ */
+export const ArtifactSculpturalCeramic: React.FC<ArtifactProps> = ({ className = 'w-28 h-32' }) => (
+  <svg viewBox="0 0 165 190" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+    <defs>
+      <linearGradient id="cerBody" x1="36" y1="26" x2="128" y2="168" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="#6D8CFF" />
+        <stop offset="45%" stopColor="#1D39C4" />
+        <stop offset="86%" stopColor="#102070" />
+        <stop offset="100%" stopColor="#08103D" />
+      </linearGradient>
+      <linearGradient id="cerGlaze" x1="48" y1="42" x2="72" y2="152" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.65" />
+        <stop offset="55%" stopColor="#E8C5C8" stopOpacity="0.22" />
+        <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+      </linearGradient>
+      <linearGradient id="cerRim" x1="52" y1="22" x2="112" y2="38" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="#FFFDF9" />
+        <stop offset="100%" stopColor="#E8C5C8" />
+      </linearGradient>
+      <filter id="cerShadow" x="-15%" y="-15%" width="135%" height="135%">
+        <feDropShadow dx="0" dy="14" stdDeviation="10" floodColor="#000000" floodOpacity="0.65" />
+      </filter>
+    </defs>
+
+    <g filter="url(#cerShadow)">
+      {/* Curved Sculptural Side Handle */}
+      <path
+        d="M116 68 C144 68 148 118 118 124"
+        stroke="url(#cerRim)"
+        strokeWidth="12"
+        strokeLinecap="round"
+        fill="none"
+      />
+      <path
+        d="M118 72 C140 73 143 114 119 120"
+        stroke="#1D39C4"
+        strokeOpacity="0.28"
+        strokeWidth="3"
+        strokeLinecap="round"
+        fill="none"
+      />
+
+      {/* Organic Curved Ceramic Amphora Silhouette */}
+      <path
+        d="M58 30 C58 50 36 74 36 112 C36 146 54 168 82 168 C110 168 128 146 128 112 C128 74 106 50 106 30 Z"
+        fill="url(#cerBody)"
+        stroke="#9BA8FF"
+        strokeOpacity="0.45"
+        strokeWidth="1.2"
+      />
+
+      {/* Soft Dusty-Rose Mid-Waist Glaze Dip */}
+      <path
+        d="M38 126 C56 138 108 138 126 126 C122 152 104 168 82 168 C60 168 42 152 38 126 Z"
+        fill="#E8C5C8"
+        fillOpacity="0.88"
+      />
+
+      {/* Top Ceramic Mouth & Rim */}
+      <ellipse cx="82" cy="30" rx="24" ry="8" fill="url(#cerRim)" />
+      <ellipse cx="82" cy="30" rx="16" ry="4.5" fill="#0B133A" />
+
+      {/* Glossy Ceramic Highlight Reflection */}
+      <path
+        d="M64 46 C52 68 46 92 48 118 C49 126 55 126 56 118 C55 94 60 72 70 50 C72 45 66 43 64 46 Z"
+        fill="url(#cerGlaze)"
+      />
+    </g>
+  </svg>
+);
+
+/**
+ * 12. Floating Curved 35mm Iridescent Celluloid Film Strip Ribbon
+ * Translucent cobalt & rose negative frames drifting gracefully in an S-curve.
+ */
+export const ArtifactFilmStripRibbon: React.FC<ArtifactProps> = ({ className = 'w-40 h-20' }) => (
+  <svg viewBox="0 0 240 110" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+    <defs>
+      <linearGradient id="stripGrad" x1="10" y1="20" x2="230" y2="90" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="#1D39C4" stopOpacity="0.88" />
+        <stop offset="48%" stopColor="#261329" stopOpacity="0.92" />
+        <stop offset="100%" stopColor="#7A1F2B" stopOpacity="0.9" />
+      </linearGradient>
+      <filter id="stripShadow" x="-15%" y="-20%" width="130%" height="145%">
+        <feDropShadow dx="0" dy="12" stdDeviation="9" floodColor="#000000" floodOpacity="0.6" />
+      </filter>
+    </defs>
+
+    <g filter="url(#stripShadow)">
+      {/* Curved Ribbon Body */}
+      <path
+        d="M12 46 C68 12 132 18 228 52 L218 96 C128 62 66 56 18 88 Z"
+        fill="url(#stripGrad)"
+        stroke="#E8C5C8"
+        strokeOpacity="0.45"
+        strokeWidth="1.2"
+      />
+      {/* Translucent Tinted Film Frames */}
+      <path d="M36 44 L76 34 L73 66 L34 74 Z" fill="#9BA8FF" fillOpacity="0.32" stroke="#FFFFFF" strokeOpacity="0.35" strokeWidth="1" />
+      <path d="M90 34 L134 36 L130 68 L87 66 Z" fill="#E8C5C8" fillOpacity="0.3" stroke="#FFFFFF" strokeOpacity="0.35" strokeWidth="1" />
+      <path d="M148 39 L194 50 L187 82 L143 70 Z" fill="#9BA8FF" fillOpacity="0.28" stroke="#FFFFFF" strokeOpacity="0.35" strokeWidth="1" />
+
+      {/* Crisp Sprocket Perforations */}
+      <circle cx="28" cy="44" r="2.4" fill="#08080A" />
+      <circle cx="58" cy="34" r="2.4" fill="#08080A" />
+      <circle cx="88" cy="30" r="2.4" fill="#08080A" />
+      <circle cx="118" cy="31" r="2.4" fill="#08080A" />
+      <circle cx="148" cy="35" r="2.4" fill="#08080A" />
+      <circle cx="178" cy="42" r="2.4" fill="#08080A" />
+      <circle cx="208" cy="51" r="2.4" fill="#08080A" />
+
+      <circle cx="28" cy="80" r="2.4" fill="#08080A" />
+      <circle cx="58" cy="70" r="2.4" fill="#08080A" />
+      <circle cx="88" cy="68" r="2.4" fill="#08080A" />
+      <circle cx="118" cy="70" r="2.4" fill="#08080A" />
+      <circle cx="148" cy="76" r="2.4" fill="#08080A" />
+      <circle cx="178" cy="83" r="2.4" fill="#08080A" />
+      <circle cx="206" cy="91" r="2.4" fill="#08080A" />
+    </g>
+  </svg>
+);
+
+

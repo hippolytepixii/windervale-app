@@ -9,6 +9,10 @@ import {
   ArtifactChromeStar,
   ArtifactStudioHeadphones,
   ArtifactFountainNib,
+  ArtifactClapperSlate,
+  ArtifactWaxSealLetter,
+  ArtifactSculpturalCeramic,
+  ArtifactFilmStripRibbon,
 } from './FloatingArtifacts';
 import { ArrowRight, ArrowDown } from 'lucide-react';
 
@@ -22,72 +26,56 @@ const MOVEMENTS = [
     title: 'Find People',
     desc: 'Browse the Human Map. Discover verified practitioners across cinema, sound, visual art, typography, and architecture.',
     detail: 'Search by discipline, medium, or city across the global map without an algorithm deciding who you meet.',
-    dot: 'bg-[#4F74FF]',
-    glow: 'from-[#1D39C4]/18 via-transparent to-transparent',
-    numTint: 'text-[#9BA8FF]/[0.11]',
+    numColor: 'text-[#9BA8FF]/75',
   },
   {
     num: '02',
     title: 'Meet',
     desc: 'Inspect their Creative Dossier: real background, working philosophy, past works, and active studio availability.',
     detail: 'Every monograph shows what they make, what they can offer, and what kind of project they are seeking.',
-    dot: 'bg-[#E8C5C8]',
-    glow: 'from-[#E8C5C8]/14 via-transparent to-transparent',
-    numTint: 'text-[#E8C5C8]/[0.11]',
+    numColor: 'text-[#E8C5C8]/80',
   },
   {
     num: '03',
     title: 'Connect',
     desc: 'Request connection through a direct creative note. Once accepted, an unmediated studio channel opens.',
     detail: 'Send an actual letter with your project intent. No cold spam, no read-receipt games.',
-    dot: 'bg-[#9E2A3B]',
-    glow: 'from-[#7A1F2B]/22 via-transparent to-transparent',
-    numTint: 'text-[#E8C5C8]/[0.10]',
+    numColor: 'text-[#E8C5C8]/80',
   },
   {
     num: '04',
     title: 'Make',
     desc: 'Instantiate a project inside your Workspace: independent film, album, publication, monograph, or exhibition.',
     detail: 'Spin up a PIN-lockable private creative room built around the work itself, not chat noise.',
-    dot: 'bg-[#9BA8FF]',
-    glow: 'from-[#1D39C4]/16 via-transparent to-transparent',
-    numTint: 'text-[#9BA8FF]/[0.11]',
+    numColor: 'text-[#9BA8FF]/75',
   },
   {
     num: '05',
     title: 'Build',
     desc: 'A dedicated production atelier. Maintain call sheets, scripts, track lists, production milestones, and crew rosters.',
     detail: 'Twelve dedicated studio modules plus a freeform custom atelier for rough cuts, stems, and notes.',
-    dot: 'bg-[#E8C5C8]',
-    glow: 'from-[#7A1F2B]/18 via-transparent to-transparent',
-    numTint: 'text-[#E8C5C8]/[0.11]',
+    numColor: 'text-[#9BA8FF]/75',
   },
   {
     num: '06',
     title: 'Protect',
     desc: 'Structure clear rights, split sheets, and deal terms. Safeguard intellectual property before the work leaves the studio.',
     detail: 'Generate immutable SHA-256 time-stamped IP Slip Sheets and structured ownership ledgers.',
-    dot: 'bg-[#4F74FF]',
-    glow: 'from-[#1D39C4]/18 via-transparent to-transparent',
-    numTint: 'text-[#9BA8FF]/[0.11]',
+    numColor: 'text-[#E8C5C8]/80',
   },
   {
     num: '07',
     title: 'Remember',
     desc: 'Preserve key creative decisions, milestones, and production notes in a permanent, immutable archive.',
     detail: 'Keep a permanent production memory so months later you still know why scene 04 got recut.',
-    dot: 'bg-[#9E2A3B]',
-    glow: 'from-[#E8C5C8]/12 via-transparent to-transparent',
-    numTint: 'text-[#E8C5C8]/[0.10]',
+    numColor: 'text-[#E8C5C8]/80',
   },
   {
     num: '08',
     title: 'Complete',
     desc: 'Archive the finished piece. Generate cinema-grade credits, verified rights registry, and final master documentation.',
     detail: 'Walk away with verified contributor credits, distribution records, and a permanent dossier.',
-    dot: 'bg-[#9BA8FF]',
-    glow: 'from-[#7A1F2B]/18 via-transparent to-transparent',
-    numTint: 'text-[#9BA8FF]/[0.11]',
+    numColor: 'text-[#9BA8FF]/75',
   },
 ];
 
@@ -310,6 +298,19 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
           <ArtifactChromeStar className="w-9 h-9" />
         </DraggableArtifact>
 
+        {/* Floating Curved 35mm Film Strip Ribbon drifting softly below hero */}
+        <DraggableArtifact
+          id="film-strip"
+          label="35mm negative"
+          initialRotate={-6}
+          offset={offsets['film-strip'] || { x: 0, y: 0 }}
+          onStartDrag={handleStartDrag}
+          floatClass="animate-wv-float"
+          className="hidden lg:block absolute left-[24%] xl:left-[26%] bottom-[3%] z-20"
+        >
+          <ArtifactFilmStripRibbon className="w-40 xl:w-44 h-auto" />
+        </DraggableArtifact>
+
         {/* Mobile-only Clean Floating Trio above Wordmark */}
         <div className="flex lg:hidden items-center justify-center gap-5 mb-8">
           <div className="animate-wv-float -rotate-12">
@@ -361,90 +362,115 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
       </section>
 
       {/* ====================================================================
-          SECTION 2: SOFT VELVET STUDIO CHAPTERS (ZERO THIN LINES)
+          SECTION 2: UNBOXED ARTISTIC MONOGRAPH SPREAD — THE 8 MOVEMENTS
           ==================================================================== */}
       <section
         id="how-windervale-works"
-        className="relative w-full max-w-5xl mx-auto px-6 sm:px-10 py-24 sm:py-28 scroll-mt-12"
+        className="relative w-full max-w-6xl mx-auto px-6 sm:px-10 py-24 sm:py-32 scroll-mt-12"
       >
-        {/* Section Intro + Single Floating Studio Headphones Artifact */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 pb-14">
-          <div className="max-w-xl space-y-3">
-            <p className="text-[11px] font-mono uppercase tracking-[0.22em] text-[#E8C5C8]/80">
-              01 TO 08 / THE STUDIO LIFECYCLE
-            </p>
-            <h2 className="font-serif text-3xl sm:text-4xl leading-[1.2] text-[#F2ECE4] font-normal">
-              How a stray idea becomes a finished, protected work.
-            </h2>
+        {/* Floating Artistic Studio Artifacts in Outer Margins (Airy, Never Crowded) */}
+        <DraggableArtifact
+          id="clapper"
+          label="cinema slate"
+          initialRotate={-10}
+          offset={offsets.clapper || { x: 0, y: 0 }}
+          onStartDrag={handleStartDrag}
+          floatClass="animate-wv-drift-alt"
+          className="hidden lg:block absolute left-1 xl:-left-6 top-[36%] z-20"
+        >
+          <ArtifactClapperSlate className="w-28 xl:w-32 h-auto" />
+        </DraggableArtifact>
+
+        <DraggableArtifact
+          id="ceramic"
+          label="studio vessel"
+          initialRotate={9}
+          offset={offsets.ceramic || { x: 0, y: 0 }}
+          onStartDrag={handleStartDrag}
+          floatClass="animate-wv-float"
+          className="hidden lg:block absolute right-1 xl:-right-4 top-[54%] z-20"
+        >
+          <ArtifactSculpturalCeramic className="w-24 xl:w-28 h-auto" />
+        </DraggableArtifact>
+
+        <DraggableArtifact
+          id="letter"
+          label="studio note"
+          initialRotate={-7}
+          offset={offsets.letter || { x: 0, y: 0 }}
+          onStartDrag={handleStartDrag}
+          floatClass="animate-wv-float-slow"
+          className="hidden lg:block absolute left-2 xl:-left-4 bottom-[8%] z-20"
+        >
+          <ArtifactWaxSealLetter className="w-28 xl:w-32 h-auto" />
+        </DraggableArtifact>
+
+        <div className="max-w-3xl mx-auto">
+          {/* Section Intro + Floating Studio Headphones Artifact */}
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 pb-20">
+            <div className="max-w-md space-y-3">
+              <p className="text-[11px] font-mono uppercase tracking-[0.24em] text-[#E8C5C8]/75">
+                01 TO 08 / THE STUDIO LIFECYCLE
+              </p>
+              <h2 className="font-serif text-3xl sm:text-4xl leading-[1.22] text-[#F2ECE4] font-normal">
+                How a stray idea becomes a finished, protected work.
+              </h2>
+            </div>
+
+            <DraggableArtifact
+              id="headphones"
+              label="studio monitor"
+              initialRotate={-8}
+              offset={offsets.headphones || { x: 0, y: 0 }}
+              onStartDrag={handleStartDrag}
+              floatClass="animate-wv-float-slow"
+              className="hidden md:block shrink-0 z-20"
+            >
+              <ArtifactStudioHeadphones className="w-32 lg:w-36 h-auto" />
+            </DraggableArtifact>
           </div>
 
-          <DraggableArtifact
-            id="headphones"
-            label="studio monitor"
-            initialRotate={-8}
-            offset={offsets.headphones || { x: 0, y: 0 }}
-            onStartDrag={handleStartDrag}
-            floatClass="animate-wv-float-slow"
-            className="hidden md:block shrink-0 z-20"
-          >
-            <ArtifactStudioHeadphones className="w-32 lg:w-36 h-auto" />
-          </DraggableArtifact>
-        </div>
-
-        {/* Borderless Velvet Sculptural Plaques (Zero Thin Lines, Zero Italics) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
-          {MOVEMENTS.map((m) => {
-            const isOpen = expandedNum === m.num;
-            return (
-              <div
-                key={m.num}
-                onClick={() => setExpandedNum(isOpen ? null : m.num)}
-                className="group relative overflow-hidden rounded-[28px] bg-[#111116]/90 hover:bg-[#16161F] p-7 sm:p-8 cursor-pointer transition-all duration-300 hover:-translate-y-0.5"
-              >
-                {/* Soft Internal Tonal Wash on Hover (Zero Borders) */}
-                <div
-                  className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${m.glow} opacity-65 group-hover:opacity-100 transition-opacity duration-300`}
-                />
-
-                {/* Oversized Quiet Sculptural Numeral Watermark */}
-                <span
-                  aria-hidden="true"
-                  className={`pointer-events-none absolute -top-2 right-5 font-serif text-7xl sm:text-8xl leading-none select-none transition-transform duration-300 group-hover:scale-105 ${m.numTint}`}
+          {/* Pure Floating Editorial Typography (Zero Boxes, Zero Thin Lines, Zero Tech UI) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-16 lg:gap-x-20 gap-y-16 sm:gap-y-20 pb-10">
+            {MOVEMENTS.map((m, idx) => {
+              const isOpen = expandedNum === m.num;
+              const isRightCol = idx % 2 === 1;
+              return (
+                <article
+                  key={m.num}
+                  onClick={() => setExpandedNum(isOpen ? null : m.num)}
+                  className={`group cursor-pointer space-y-3.5 transition-opacity duration-300 ${
+                    isRightCol ? 'md:translate-y-10' : ''
+                  }`}
                 >
-                  {m.num}
-                </span>
-
-                <div className="relative z-10 space-y-3.5">
-                  <div className="flex items-center gap-2.5">
-                    <span className={`w-2 h-2 rounded-full ${m.dot}`} />
-                    <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#F2ECE4]/50">
-                      Movement {m.num}
+                  <div className="flex items-baseline gap-4">
+                    <span
+                      className={`font-arthouse text-5xl sm:text-[54px] leading-none select-none transition-transform duration-300 group-hover:-translate-y-0.5 ${m.numColor}`}
+                    >
+                      {m.num}
                     </span>
+                    <h3 className="font-serif text-2xl sm:text-[28px] text-[#F2ECE4] font-normal tracking-tight group-hover:text-[#E8C5C8] transition-colors">
+                      {m.title}
+                    </h3>
                   </div>
 
-                  <h3 className="font-serif text-2xl sm:text-[26px] text-[#F2ECE4] font-normal tracking-tight group-hover:text-[#E8C5C8] transition-colors">
-                    {m.title}
-                  </h3>
-
-                  <p className="font-sans text-sm leading-[1.72] text-[#F2ECE4]/68 max-w-md">
+                  <p className="font-serif text-[15px] sm:text-base leading-[1.82] text-[#F2ECE4]/62 max-w-sm pl-1">
                     {m.desc}
                   </p>
 
                   {isOpen && (
-                    <p className="font-sans text-sm leading-[1.72] text-[#E8C5C8]/95 pt-2 max-w-md animate-editorial-fade">
+                    <p className="font-serif text-[15px] leading-[1.8] text-[#E8C5C8]/92 max-w-sm pl-1 pt-1 animate-editorial-fade">
                       {m.detail}
                     </p>
                   )}
 
-                  <div className="pt-1">
-                    <span className="inline-flex items-center rounded-full bg-white/[0.05] group-hover:bg-white/[0.1] px-3 py-1 font-mono text-[10px] uppercase tracking-[0.18em] text-[#F2ECE4]/55 group-hover:text-[#E8C5C8] transition-colors">
-                      {isOpen ? 'Close note' : 'Read note'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+                  <span className="inline-block pl-1 font-mono text-[10px] uppercase tracking-[0.22em] text-[#F2ECE4]/30 group-hover:text-[#E8C5C8]/80 transition-colors">
+                    {isOpen ? 'less' : 'more'}
+                  </span>
+                </article>
+              );
+            })}
+          </div>
         </div>
       </section>
 
