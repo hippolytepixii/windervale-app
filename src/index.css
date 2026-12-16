@@ -38,6 +38,39 @@
 .font-scribble {
   font-family: var(--font-scribble);
 }
+.font-pixel {
+  font-family: 'VT323', monospace;
+}
+
+/* Early-web classic Mac 1997 striped titlebar */
+.mac98-titlebar {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    #090909 0px,
+    #090909 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+/* Photocopied Risograph Halftone Background */
+.riso-paper {
+  background-color: #F2ECE4;
+  background-image:
+    radial-gradient(rgba(9, 9, 9, 0.14) 0.75px, transparent 0.75px),
+    radial-gradient(rgba(122, 31, 43, 0.08) 0.75px, transparent 0.75px);
+  background-size: 16px 16px, 24px 24px;
+  background-position: 0 0, 8px 8px;
+}
+
+@keyframes wvWiggle {
+  0%, 100% { transform: rotate(-2deg); }
+  50% { transform: rotate(2.5deg); }
+}
+
+.animate-wv-wiggle {
+  animation: wvWiggle 4s ease-in-out infinite;
+}
 
 /* Custom Print Scrollbar */
 ::-webkit-scrollbar {

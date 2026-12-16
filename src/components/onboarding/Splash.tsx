@@ -6,972 +6,924 @@ import {
   DoodleClapper,
   DoodleCoffee,
   DoodleConnect,
-  DoodleEye,
   DoodleFilmStrip,
   DoodleLaurel,
   DoodleLock,
   DoodleMagnifier,
-  DoodleSparkleCluster,
+  DoodleSpiral,
   DoodleStar,
 } from './Doodles';
-import { ArrowRight, ArrowLeft, Sun, Moon, RotateCw, Stamp, Sparkles, Move } from 'lucide-react';
+import { Volume2, VolumeX, RotateCcw, Eraser, Sparkles, ArrowRight } from 'lucide-react';
 
 interface SplashProps {
   onComplete: () => void;
 }
 
-const MOVEMENTS = [
+interface WallMark {
+  id: number;
+  x: number;
+  y: number;
+  symbol: string;
+  color: string;
+  rotate: number;
+  scale: number;
+}
+
+const WEIRD_FORTUNES = [
+  'the internet used to belong to weirdos. we are taking a quiet corner back.',
+  'shoot on whatever camera is slightly broken enough to feel alive.',
+  'sign the split sheet before the short film gets into a festival.',
+  'nobody ever made a masterpiece while checking their follower count.',
+  'find the sound designer who hears the rain inside your rough cut.',
+  'your unfinished notebook is worth ten thousand algorithmic posts.',
+  'make a film with someone three time zones away at 2 a.m.',
+  'a real credit in the archive outlives every viral clip.',
+  'small rooms make stranger, braver art than stadiums.',
+];
+
+const ZINE_MOVEMENTS = [
   {
     num: '01',
-    frame: 'FRAME 01A',
     title: 'FIND PEOPLE',
     desc: 'Browse the Human Map. Discover verified practitioners across cinema, sound, visual art, typography, and architecture.',
     scribble: 'find the cinematographer who shoots what you hear',
-    detail: 'HUMAN MAP · GLOBAL CITIES · DISCIPLINE MATCHING',
+    backstage: 'Search by discipline, medium, or city across the global map without an algorithm deciding who you meet.',
+    bg: 'bg-[#FFFDF9]',
+    text: 'text-[#090909]',
+    accent: 'text-[#1D39C4]',
+    tilt: '-rotate-2',
+    tape: 'bg-[#E8C5C8]/85',
     Icon: DoodleMagnifier,
   },
   {
     num: '02',
-    frame: 'FRAME 02A',
     title: 'MEET',
     desc: 'Inspect their Creative Dossier: real background, working philosophy, past works, and active studio availability.',
     scribble: 'real portfolios, zero follower counts',
-    detail: 'MONOGRAPH DOSSIER · VERIFIED PRACTICE · ZERO LIKES',
+    backstage: 'Every monograph shows what they make, what they can offer, and what kind of strange project they are seeking.',
+    bg: 'bg-[#090909]',
+    text: 'text-[#F2ECE4]',
+    accent: 'text-[#E8C5C8]',
+    tilt: 'rotate-1',
+    tape: 'bg-[#D8D3CA]/80',
     Icon: DoodleCoffee,
   },
   {
     num: '03',
-    frame: 'FRAME 03A',
     title: 'CONNECT',
     desc: 'Request connection through a direct creative note. Once accepted, an unmediated studio channel opens.',
     scribble: 'no algorithmic inbox, real studio notes',
-    detail: 'DIRECT STUDIO NOTES · MUTUAL CONSENSUS · ZERO NOISE',
+    backstage: 'Send an actual letter with your project intent. No cold spam, no read-receipt games.',
+    bg: 'bg-[#E8C5C8]',
+    text: 'text-[#090909]',
+    accent: 'text-[#7A1F2B]',
+    tilt: '-rotate-1',
+    tape: 'bg-[#FFFDF9]/85',
     Icon: DoodleConnect,
   },
   {
     num: '04',
-    frame: 'FRAME 04A',
     title: 'MAKE',
     desc: 'Instantiate a project inside your Workspace: independent film, album, publication, monograph, or exhibition.',
     scribble: 'the project is the unit',
-    detail: 'PRIVATE WORKSPACES · MULTI-DISCIPLINARY · PIN PROTECTED',
+    backstage: 'Spin up a PIN-lockable private creative room built around the work itself, not chat noise.',
+    bg: 'bg-[#1D39C4]',
+    text: 'text-[#F2ECE4]',
+    accent: 'text-[#E8C5C8]',
+    tilt: 'rotate-2',
+    tape: 'bg-[#E8C5C8]/90',
     Icon: DoodleClapper,
   },
   {
     num: '05',
-    frame: 'FRAME 05A',
     title: 'BUILD',
     desc: 'A dedicated production atelier. Maintain call sheets, scripts, track lists, production milestones, and crew rosters.',
     scribble: 'call sheets, track lists & dailies',
-    detail: '12 STUDIO MODULES · CREW ROSTER · STUDIO ASSETS',
+    backstage: 'Twelve dedicated studio modules plus a freeform custom atelier for rough cuts, stems, and notes.',
+    bg: 'bg-[#7A1F2B]',
+    text: 'text-[#F2ECE4]',
+    accent: 'text-[#E8C5C8]',
+    tilt: '-rotate-2',
+    tape: 'bg-[#D8D3CA]/85',
     Icon: DoodleFilmStrip,
   },
   {
     num: '06',
-    frame: 'FRAME 06A',
     title: 'PROTECT',
     desc: 'Structure clear rights, split sheets, and deal terms. Safeguard intellectual property before the work leaves the studio.',
     scribble: 'sign agreements before lighting fires',
-    detail: 'RIGHTS LEDGER · SHA-256 SLIP SHEETS · COVENANTS',
+    backstage: 'Generate immutable SHA-256 time-stamped IP Slip Sheets and structured ownership ledgers.',
+    bg: 'bg-[#FFFDF9]',
+    text: 'text-[#090909]',
+    accent: 'text-[#7A1F2B]',
+    tilt: 'rotate-1',
+    tape: 'bg-[#1D39C4]/25',
     Icon: DoodleLock,
   },
   {
     num: '07',
-    frame: 'FRAME 07A',
     title: 'REMEMBER',
     desc: 'Preserve key creative decisions, milestones, and production notes in a permanent, immutable archive.',
     scribble: 'never forget why you made that cut',
-    detail: 'PROJECT MEMORY · DECISION LOG · PERMANENT ARCHIVE',
+    backstage: 'Keep a permanent production memory so months later you still know why scene 04 got recut.',
+    bg: 'bg-[#090909]',
+    text: 'text-[#F2ECE4]',
+    accent: 'text-[#E8C5C8]',
+    tilt: '-rotate-1',
+    tape: 'bg-[#E8C5C8]/85',
     Icon: DoodleCassette,
   },
   {
     num: '08',
-    frame: 'FRAME 08A',
     title: 'COMPLETE',
     desc: 'Archive the finished piece. Generate cinema-grade credits, verified rights registry, and final master documentation.',
     scribble: 'permanent cinema slate in the archive',
-    detail: 'FINAL CREDITS · OUTCOMES · VERIFIED DISTRIBUTION',
+    backstage: 'Walk away with verified contributor credits, distribution records, and a permanent dossier.',
+    bg: 'bg-[#E8C5C8]',
+    text: 'text-[#090909]',
+    accent: 'text-[#1D39C4]',
+    tilt: 'rotate-2',
+    tape: 'bg-[#FFFDF9]/85',
     Icon: DoodleLaurel,
   },
 ];
 
-const CONTACT_CARDS = [
-  {
-    id: 'map',
-    tag: 'ARTIFACT 01 · HUMAN MAP',
-    headline: 'Berlin · Tokyo · Mumbai · London · NYC · Seoul',
-    caption: 'Find the cinematographer who shoots what you hear.',
-    stamp: 'NON-ALGORITHMIC',
-    accent: '#8B2635',
-  },
-  {
-    id: 'tape',
-    tag: 'ARTIFACT 02 · SOUND & SCORE',
-    headline: 'Reel-to-Reel Studio Collaboration',
-    caption: 'Score the rough cut, lock the split sheet, keep every stem credited.',
-    stamp: 'TAPE LOOP 04',
-    accent: '#C48B28',
-  },
-  {
-    id: 'slip',
-    tag: 'ARTIFACT 03 · SLIP SHEET',
-    headline: 'WV-SLIP-2026-9A4B · SHA-256',
-    caption: 'Timestamped cryptographic proof of existence before your work leaves the desk.',
-    stamp: 'SEALED IP',
-    accent: '#1F6E43',
-  },
-  {
-    id: 'zine',
-    tag: 'ARTIFACT 04 · MONOGRAPH',
-    headline: 'Real Portfolios. Zero Follower Counts.',
-    caption: 'Curated by humans for filmmakers, musicians, writers, photographers, and designers.',
-    stamp: 'FOUNDING 2026',
-    accent: '#141414',
-  },
+const EARLY_WEB_STICKERS = [
+  { label: 'ANTI-SLOP CLUB', bg: 'bg-[#090909] text-[#F2ECE4]', note: 'Zero AI-generated feeds, zero algorithmic outrage, zero filler.' },
+  { label: 'HUMAN EYES ONLY', bg: 'bg-[#1D39C4] text-[#F2ECE4]', note: 'Every single practitioner application is read by a real human.' },
+  { label: '16MM BRAIN', bg: 'bg-[#7A1F2B] text-[#F2ECE4]', note: 'Designed like a weird indie cinema lobby and risograph press.' },
+  { label: 'NO FOLLOWER COUNTS', bg: 'bg-[#E8C5C8] text-[#090909]', note: 'Your craft speaks. Popularity scores do not exist here.' },
+  { label: 'SHA-256 IP', bg: 'bg-[#FFFDF9] text-[#090909]', note: 'Time-stamped cryptographic slip sheets built directly into your studio.' },
 ];
 
-const EARLY_WEB_BADGES = [
-  { label: 'HAND-CODED', note: 'Built slowly for real creative craft, not engagement traps.' },
-  { label: 'NO ALGORITHMS', note: 'Zero feeds, zero ranking engines, zero vanity metrics.' },
-  { label: '16MM SPIRIT', note: 'Inspired by darkrooms, indie zines, and the early poetic web.' },
-  { label: 'SHA-256 IP', note: 'Every work can be sealed with a cryptographic slip sheet.' },
-  { label: 'HUMAN CURATED', note: 'Every practitioner on Windervale is reviewed by a real person.' },
-  { label: 'EST. 2026', note: 'Founding international cohort applications are open now.' },
-];
+const MARK_SYMBOLS = ['★', '✦', '✶', '◎', '※', '♡', '✺', '⚡'];
+const MARK_COLORS = ['#1D39C4', '#7A1F2B', '#090909'];
 
 export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
   const [isExiting, setIsExiting] = useState(false);
-  const [themeMode, setThemeMode] = useState<'darkroom' | 'paper'>('darkroom');
-  const [activeMovementIdx, setActiveMovementIdx] = useState(0);
-  const [cardIdx, setCardIdx] = useState(0);
-  const [takeCount, setTakeCount] = useState(1);
-  const [clapping, setClapping] = useState(false);
-  const [stamped, setStamped] = useState(false);
-  const [activeBadgeNote, setActiveBadgeNote] = useState<string | null>(null);
-  const [utcTime, setUtcTime] = useState('');
-  const [cursorPos, setCursorPos] = useState({ x: 0, y: 0 });
-  const [hasMovedCursor, setHasMovedCursor] = useState(false);
+  const [fortuneIdx, setFortuneIdx] = useState(0);
+  const [flippedCards, setFlippedCards] = useState<Record<string, boolean>>({});
+  const [wallMarks, setWallMarks] = useState<WallMark[]>([]);
+  const [wallDrawOn, setWallDrawOn] = useState(true);
+  const [eyeBlinking, setEyeBlinking] = useState(false);
+  const [pupilOffset, setPupilOffset] = useState({ x: 0, y: 0 });
+  const [visitorCount, setVisitorCount] = useState(4819);
+  const [stickerNote, setStickerNote] = useState<string | null>(null);
+  const [invertedMood, setInvertedMood] = useState(false);
 
-  // Playful draggable studio margin note (early-web tactile desk object)
-  const [notePos, setNotePos] = useState({ x: 0, y: 0 });
-  const [draggingNote, setDraggingNote] = useState(false);
-  const dragOrigin = useRef({ startX: 0, startY: 0, origX: 0, origY: 0 });
+  // Draggable 1998 desktop windows
+  const [winPos, setWinPos] = useState({
+    main: { x: 0, y: 0 },
+    oracle: { x: 0, y: 0 },
+    tape: { x: 0, y: 0 },
+  });
+  const [topWin, setTopWin] = useState<'main' | 'oracle' | 'tape'>('main');
+  const draggingWin = useRef<{
+    key: 'main' | 'oracle' | 'tape';
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+  } | null>(null);
+
+  // Real Web Audio API weird warm analog tape hum (OFF by default)
+  const [tapePlaying, setTapePlaying] = useState(false);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const gainNodeRef = useRef<GainNode | null>(null);
+
+  const eyeRef = useRef<HTMLDivElement>(null);
+  const heroStageRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    const updateClock = () => {
-      const now = new Date();
-      setUtcTime(
-        now.toLocaleTimeString('en-GB', {
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-          timeZone: 'UTC',
-        }) + ' UTC'
-      );
+    const onMove = (e: PointerEvent) => {
+      // Track giant eyeball pupil smoothly toward cursor
+      if (eyeRef.current) {
+        const rect = eyeRef.current.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const angle = Math.atan2(e.clientY - cy, e.clientX - cx);
+        const dist = Math.min(9, Math.hypot(e.clientX - cx, e.clientY - cy) / 28);
+        setPupilOffset({ x: Math.cos(angle) * dist, y: Math.sin(angle) * dist });
+      }
+      // Handle dragging windows
+      if (draggingWin.current) {
+        const { key, startX, startY, origX, origY } = draggingWin.current;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        setWinPos((prev) => ({
+          ...prev,
+          [key]: {
+            x: Math.max(-220, Math.min(220, origX + dx)),
+            y: Math.max(-140, Math.min(180, origY + dy)),
+          },
+        }));
+      }
     };
-    updateClock();
-    const timer = setInterval(updateClock, 1000);
-    return () => clearInterval(timer);
+    const onUp = () => {
+      draggingWin.current = null;
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
   }, []);
 
   useEffect(() => {
-    const onPointerMove = (e: PointerEvent) => {
-      if (!draggingNote) return;
-      const dx = e.clientX - dragOrigin.current.startX;
-      const dy = e.clientY - dragOrigin.current.startY;
-      setNotePos({
-        x: Math.max(-220, Math.min(220, dragOrigin.current.origX + dx)),
-        y: Math.max(-140, Math.min(180, dragOrigin.current.origY + dy)),
-      });
-    };
-    const onPointerUp = () => setDraggingNote(false);
-    if (draggingNote) {
-      window.addEventListener('pointermove', onPointerMove);
-      window.addEventListener('pointerup', onPointerUp);
-    }
     return () => {
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', onPointerUp);
+      try {
+        audioCtxRef.current?.close();
+      } catch {}
     };
-  }, [draggingNote]);
+  }, []);
+
+  const toggleTapeSound = () => {
+    if (tapePlaying) {
+      if (gainNodeRef.current && audioCtxRef.current) {
+        gainNodeRef.current.gain.exponentialRampToValueAtTime(0.0001, audioCtxRef.current.currentTime + 0.35);
+        setTimeout(() => {
+          try {
+            audioCtxRef.current?.close();
+          } catch {}
+          audioCtxRef.current = null;
+          gainNodeRef.current = null;
+        }, 400);
+      }
+      setTapePlaying(false);
+      return;
+    }
+
+    try {
+      const AudioContextCtor = window.AudioContext || (window as any).webkitAudioContext;
+      const ctx = new AudioContextCtor();
+      const master = ctx.createGain();
+      master.gain.setValueAtTime(0.0001, ctx.currentTime);
+      master.gain.exponentialRampToValueAtTime(0.06, ctx.currentTime + 0.8);
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(520, ctx.currentTime);
+
+      // Dreamy weird lo-fi minor-9th analog tape chord (A2, E3, B3, C4)
+      const freqs = [110, 164.81, 246.94, 261.63];
+      freqs.forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        osc.type = idx % 2 === 0 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(f, ctx.currentTime);
+        // Subtle tape wow/flutter LFO
+        const lfo = ctx.createOscillator();
+        const lfoGain = ctx.createGain();
+        lfo.frequency.setValueAtTime(0.35 + idx * 0.17, ctx.currentTime);
+        lfoGain.gain.setValueAtTime(1.1, ctx.currentTime);
+        lfo.connect(lfoGain);
+        lfoGain.connect(osc.frequency);
+        lfo.start();
+
+        osc.connect(filter);
+        osc.start();
+      });
+
+      filter.connect(master);
+      master.connect(ctx.destination);
+      audioCtxRef.current = ctx;
+      gainNodeRef.current = master;
+      setTapePlaying(true);
+    } catch {
+      setTapePlaying(false);
+    }
+  };
 
   const handleEnter = () => {
+    if (tapePlaying) toggleTapeSound();
     setIsExiting(true);
     setTimeout(() => {
       onComplete();
-    }, 280);
+    }, 260);
   };
 
-  const scrollToMovements = () => {
+  const scrollToZine = () => {
     const el = document.getElementById('how-windervale-works');
     if (el) el.scrollIntoView({ behavior: 'smooth' });
   };
 
-  const handleClap = () => {
-    setClapping(true);
-    setTakeCount((n) => n + 1);
-    setTimeout(() => setClapping(false), 320);
+  const startDrag = (key: 'main' | 'oracle' | 'tape', e: React.PointerEvent) => {
+    e.stopPropagation();
+    setTopWin(key);
+    draggingWin.current = {
+      key,
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: winPos[key].x,
+      origY: winPos[key].y,
+    };
   };
 
-  const handleShuffleDeck = () => {
-    setCardIdx((i) => (i + 1) % CONTACT_CARDS.length);
+  const handleStageClick = (e: React.MouseEvent<HTMLElement>) => {
+    if (!wallDrawOn || !heroStageRef.current) return;
+    // Only drop a sticker if clicking empty canvas (not a button/window)
+    const target = e.target as HTMLElement;
+    if (target.closest('button, a, [data-window="true"]')) return;
+    const rect = heroStageRef.current.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    setWallMarks((prev) => [
+      ...prev.slice(-28),
+      {
+        id: Date.now() + Math.random(),
+        x,
+        y,
+        symbol: MARK_SYMBOLS[Math.floor(Math.random() * MARK_SYMBOLS.length)],
+        color: MARK_COLORS[Math.floor(Math.random() * MARK_COLORS.length)],
+        rotate: Math.floor(Math.random() * 50) - 25,
+        scale: 0.9 + Math.random() * 0.7,
+      },
+    ]);
   };
 
-  const isDark = themeMode === 'darkroom';
-  const activeMovement = MOVEMENTS[activeMovementIdx];
-  const ActiveMovementIcon = activeMovement.Icon;
-  const activeCard = CONTACT_CARDS[cardIdx];
-  const nextCard = CONTACT_CARDS[(cardIdx + 1) % CONTACT_CARDS.length];
+  const triggerBlink = () => {
+    setEyeBlinking(true);
+    setTimeout(() => setEyeBlinking(false), 180);
+  };
 
-  const marqueePhrase =
-    'FIND PEOPLE WORTH MAKING THINGS WITH  ✦  HUMAN MAP  ✦  ZERO ALGORITHMS  ✦  12 STUDIO MODULES  ✦  SHA-256 SLIP SHEETS  ✦  INDEPENDENT CINEMA, SOUND, PRINT & CODE  ✦  ';
+  const resetDesk = () => {
+    setWinPos({ main: { x: 0, y: 0 }, oracle: { x: 0, y: 0 }, tape: { x: 0, y: 0 } });
+    setWallMarks([]);
+  };
 
   return (
     <div
-      onMouseMove={(e) => {
-        setCursorPos({ x: e.clientX, y: e.clientY });
-        if (!hasMovedCursor) setHasMovedCursor(true);
-      }}
-      className={`min-h-screen w-full select-none overflow-x-hidden relative flex flex-col transition-colors duration-500 ${
-        isDark ? 'bg-[#0C0B0A] text-[#F7F2E8]' : 'bg-[#F5EFE6] text-[#141414]'
-      }`}
+      className={`min-h-screen w-full select-none overflow-x-hidden relative flex flex-col transition-all duration-300 ${
+        invertedMood ? 'bg-[#090909] text-[#F2ECE4]' : 'riso-paper text-[#090909]'
+      } ${isExiting ? 'animate-page-turn' : ''}`}
     >
       {/* Mobile Top Install Announcement */}
       <MobileInstallTopBanner />
 
-      {/* Subtle Architectural Graph-Paper Grid + Film Grain */}
-      <div
-        className="fixed inset-0 pointer-events-none z-0 transition-opacity duration-500"
-        style={{
-          backgroundImage: isDark
-            ? 'radial-gradient(rgba(247,242,232,0.08) 1px, transparent 1px)'
-            : 'radial-gradient(rgba(20,20,20,0.09) 1px, transparent 1px)',
-          backgroundSize: '26px 26px',
-        }}
-      />
+      {/* ====================================================================
+          WEIRD 1998 OS MENU BAR (ZERO GENERIC SAAS NAV!)
+          ==================================================================== */}
+      <header
+        className={`w-full sticky top-0 z-50 border-b-[2px] border-[#090909] px-3 sm:px-6 h-11 flex items-center justify-between gap-2 ${
+          invertedMood ? 'bg-[#090909] text-[#F2ECE4] border-[#F2ECE4]' : 'bg-[#FFFDF9] text-[#090909]'
+        }`}
+      >
+        <div className="flex items-center gap-3 sm:gap-5 min-w-0">
+          <span className="font-brand text-2xl sm:text-3xl leading-none lowercase tracking-normal">
+            windervale
+          </span>
+          <span className="hidden md:inline font-pixel text-lg tracking-wider bg-[#1D39C4] text-[#F2ECE4] px-2 leading-none py-0.5">
+            NET.ART // OS v1.98
+          </span>
+          <button
+            type="button"
+            onClick={() => setWallDrawOn((v) => !v)}
+            className={`hidden sm:inline-flex items-center gap-1 font-pixel text-base px-2 py-0.5 border border-current cursor-pointer ${
+              wallDrawOn ? 'bg-[#E8C5C8] text-[#090909]' : 'opacity-60'
+            }`}
+            title="Click empty paper anywhere in the hero to stamp ink marks"
+          >
+            <Sparkles className="w-3 h-3" />
+            <span>WALL STAMPS: {wallDrawOn ? 'ON' : 'OFF'}</span>
+          </button>
+          {wallMarks.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setWallMarks([])}
+              className="hidden sm:inline-flex items-center gap-1 font-pixel text-base px-2 py-0.5 border border-current hover:bg-[#7A1F2B] hover:text-white cursor-pointer"
+            >
+              <Eraser className="w-3 h-3" />
+              <span>CLEAR ({wallMarks.length})</span>
+            </button>
+          )}
+        </div>
 
-      {/* Subtle Warm Darkroom Light-Table Loupe Following Desktop Cursor */}
-      {hasMovedCursor && (
-        <div
-          className="fixed pointer-events-none z-0 hidden lg:block transition-opacity duration-300"
-          style={{
-            left: cursorPos.x - 180,
-            top: cursorPos.y - 180,
-            width: 360,
-            height: 360,
-            borderRadius: '50%',
-            background: isDark
-              ? 'radial-gradient(circle, rgba(226,168,75,0.085) 0%, rgba(139,38,53,0.04) 40%, transparent 72%)'
-              : 'radial-gradient(circle, rgba(139,38,53,0.07) 0%, rgba(226,168,75,0.04) 45%, transparent 72%)',
-          }}
-        />
-      )}
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setInvertedMood((v) => !v)}
+            className="font-pixel text-base px-2.5 py-0.5 border border-current hover:bg-[#7A1F2B] hover:text-white cursor-pointer transition-colors"
+            title="Flip ink & paper"
+          >
+            {invertedMood ? 'PAPER' : 'NEGATIVE'}
+          </button>
+
+          <button
+            type="button"
+            onClick={resetDesk}
+            className="hidden lg:inline-flex items-center gap-1 font-pixel text-base px-2 py-0.5 border border-current hover:bg-[#090909] hover:text-white cursor-pointer"
+            title="Reset dragged windows"
+          >
+            <RotateCcw className="w-3 h-3" />
+            <span>RESET</span>
+          </button>
+
+          <InstallAppButton variant="masthead" />
+
+          <button
+            type="button"
+            onClick={handleEnter}
+            className="font-pixel text-lg px-3.5 py-0.5 bg-[#7A1F2B] hover:bg-[#1D39C4] text-[#F2ECE4] border border-[#090909] cursor-pointer transition-colors tracking-wider"
+          >
+            ENTER &rarr;
+          </button>
+        </div>
+      </header>
 
       {/* ====================================================================
-          TOP STUDIO TELEMETRY & LIGHT-TABLE SWITCH BAR
+          HERO: WEIRD INTERACTIVE RISOGRAPH ZINE DESKTOP (CLICK PAPER TO STAMP!)
           ==================================================================== */}
-      <div
-        className={`w-full relative z-20 border-b font-mono text-[10px] uppercase tracking-[0.14em] transition-colors ${
-          isDark
-            ? 'border-white/12 bg-[#0C0B0A]/90 text-white/60'
-            : 'border-black/12 bg-[#F5EFE6]/90 text-black/60'
-        } backdrop-blur-sm sticky top-0`}
+      <section
+        ref={heroStageRef}
+        onClick={handleStageClick}
+        className="relative w-full min-h-[88vh] px-4 sm:px-8 lg:px-12 pt-8 pb-16 overflow-hidden cursor-crosshair"
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 h-12 flex items-center justify-between gap-3">
-          {/* Left: Live Safelight + Coordinates */}
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="flex items-center gap-2 shrink-0">
-              <span className="w-2 h-2 rounded-full bg-[#E2A84B] animate-pulse" />
-              <span className={isDark ? 'text-white font-semibold' : 'text-black font-semibold'}>
-                WV.LAB
-              </span>
-            </span>
-            <span className="hidden md:inline opacity-35">/</span>
-            <span className="hidden md:inline truncate">
-              {utcTime || 'LIVE STUDIO'}
-            </span>
-            <span className="hidden lg:inline opacity-35">/</span>
-            <span className="hidden lg:inline tabular-nums opacity-70">
-              X:{String(Math.round(cursorPos.x)).padStart(4, '0')} Y:{String(Math.round(cursorPos.y)).padStart(4, '0')}
-            </span>
+        {/* User-stamped Risograph Ink Marks on the Wall */}
+        {wallMarks.map((m) => (
+          <span
+            key={m.id}
+            className="pointer-events-none absolute z-0 font-shrikhand select-none"
+            style={{
+              left: m.x,
+              top: m.y,
+              color: invertedMood && m.color === '#090909' ? '#E8C5C8' : m.color,
+              transform: `translate(-50%, -50%) rotate(${m.rotate}deg) scale(${m.scale})`,
+              fontSize: '28px',
+            }}
+          >
+            {m.symbol}
+          </span>
+        ))}
+
+        {/* Background Oversized Hand-Drawn Ink Spiral & Camera */}
+        <DoodleSpiral
+          className={`pointer-events-none absolute top-10 right-6 w-28 h-28 opacity-15 hidden lg:block ${
+            invertedMood ? 'text-[#E8C5C8]' : 'text-[#1D39C4]'
+          }`}
+        />
+        <DoodleCamera
+          className={`pointer-events-none absolute bottom-12 left-8 w-24 h-20 opacity-15 hidden lg:block -rotate-12 ${
+            invertedMood ? 'text-[#E8C5C8]' : 'text-[#7A1F2B]'
+          }`}
+        />
+
+        <div className="max-w-7xl mx-auto relative z-10 space-y-10">
+          {/* COLLAGED EXPRESSIVE MASTHEAD + GIANT MOUSE-WATCHING EYEBALL */}
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div className="space-y-3 relative">
+              <div className="inline-flex flex-wrap items-center gap-2">
+                <span className="font-pixel text-lg bg-[#090909] text-[#F2ECE4] px-2.5 py-0.5 tracking-wider -rotate-1 inline-block">
+                  ISSUE #01 :: FOUNDING COHORT OPEN
+                </span>
+                <span className="font-scribble text-xl sm:text-2xl text-[#7A1F2B] font-bold">
+                  (psst: click empty paper to stamp it, or drag the windows below!)
+                </span>
+              </div>
+
+              <h1
+                className={`font-brand text-[clamp(4.8rem,15vw,11.5rem)] leading-[0.82] lowercase tracking-normal relative z-10 ${
+                  invertedMood ? 'text-[#F2ECE4]' : 'text-[#090909]'
+                }`}
+              >
+                windervale
+              </h1>
+
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 pt-1">
+                <span className="font-shrikhand text-2xl sm:text-4xl lg:text-[42px] text-[#7A1F2B] leading-tight">
+                  a complete infrastructure
+                </span>
+                <span
+                  className={`font-arthouse italic text-3xl sm:text-5xl leading-none ${
+                    invertedMood ? 'text-[#E8C5C8]' : 'text-[#1D39C4]'
+                  }`}
+                >
+                  for weird, honest creative people.
+                </span>
+              </div>
+            </div>
+
+            {/* GIANT MOUSE-TRACKING EYEBALL + SPINNING PORTAL COIN */}
+            <div className="flex items-center gap-5 shrink-0 self-start lg:self-end">
+              {/* Interactive Watching Eyeball */}
+              <div
+                ref={eyeRef}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  triggerBlink();
+                }}
+                data-window="true"
+                className="w-28 h-20 sm:w-32 sm:h-24 bg-[#E8C5C8] border-[2.5px] border-[#090909] shadow-[5px_5px_0px_#090909] -rotate-3 flex flex-col items-center justify-center cursor-pointer relative overflow-hidden group"
+                title="I see you. Click to blink!"
+              >
+                <svg viewBox="0 0 120 72" className="w-24 h-16">
+                  {/* Eye White */}
+                  <path
+                    d={eyeBlinking ? 'M10,36 Q60,36 110,36 Q60,36 10,36 Z' : 'M10,36 Q60,4 110,36 Q60,68 10,36 Z'}
+                    fill="#FFFDF9"
+                    stroke="#090909"
+                    strokeWidth="3.5"
+                    strokeLinejoin="round"
+                  />
+                  {!eyeBlinking && (
+                    <g transform={`translate(${pupilOffset.x}, ${pupilOffset.y})`}>
+                      <circle cx="60" cy="36" r="14" fill="#1D39C4" stroke="#090909" strokeWidth="2.5" />
+                      <circle cx="60" cy="36" r="6.5" fill="#090909" />
+                      <circle cx="55" cy="31" r="2.5" fill="#FFFDF9" />
+                    </g>
+                  )}
+                </svg>
+                <span className="font-pixel text-[11px] uppercase tracking-widest text-[#090909] leading-none -mt-1">
+                  HUMAN EYES
+                </span>
+              </div>
+
+              {/* Spinning Circular Portal Button */}
+              <button
+                type="button"
+                onClick={handleEnter}
+                className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-[#1D39C4] hover:bg-[#7A1F2B] text-[#F2ECE4] border-[2.5px] border-[#090909] shadow-[5px_5px_0px_#090909] flex items-center justify-center cursor-pointer transition-colors group shrink-0"
+                title="Enter Windervale"
+              >
+                <svg viewBox="0 0 100 100" className="w-full h-full animate-wv-spin absolute inset-0 p-1">
+                  <defs>
+                    <path
+                      id="wvCirclePath"
+                      d="M 50, 50 m -36, 0 a 36,36 0 1,1 72,0 a 36,36 0 1,1 -72,0"
+                    />
+                  </defs>
+                  <text fill="currentColor" fontSize="9.2" fontFamily="monospace" fontWeight="bold" letterSpacing="2.4">
+                    <textPath href="#wvCirclePath">
+                      ENTER STUDIO · WINDERVALE ·
+                    </textPath>
+                  </text>
+                </svg>
+                <span className="font-shrikhand text-sm sm:text-base tracking-wide group-hover:scale-110 transition-transform">
+                  GO!
+                </span>
+              </button>
+            </div>
           </div>
 
-          {/* Right: Darkroom / Paper Switch + Install + Studio Directory */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => setThemeMode((m) => (m === 'darkroom' ? 'paper' : 'darkroom'))}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 border rounded-xs cursor-pointer transition-colors ${
-                isDark
-                  ? 'border-white/20 text-white/80 hover:border-white hover:text-white'
-                  : 'border-black/20 text-black/80 hover:border-black hover:text-black'
-              }`}
-              title="Switch between Darkroom & Archival Paper light-table"
+          {/* ====================================================================
+              3 DRAGGABLE 1998-MAC / UNDERGROUND-ZINE FLOATING WINDOWS
+              ==================================================================== */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start pt-2">
+            {/* WINDOW 1: WINDERVALE.EXE (Main Portal Window) */}
+            <div
+              data-window="true"
+              onMouseDown={() => setTopWin('main')}
+              style={{
+                transform: `translate(${winPos.main.x}px, ${winPos.main.y}px)`,
+                zIndex: topWin === 'main' ? 30 : 12,
+              }}
+              className="lg:col-span-6 bg-[#FFFDF9] text-[#090909] border-[2.5px] border-[#090909] shadow-[7px_7px_0px_#090909] relative"
             >
-              {isDark ? <Sun className="w-3 h-3 text-[#E2A84B]" /> : <Moon className="w-3 h-3 text-[#8B2635]" />}
-              <span className="hidden sm:inline">{isDark ? 'Paper Mode' : 'Darkroom'}</span>
-            </button>
+              {/* Classic 1997 Striped Mac Titlebar (Drag Handle!) */}
+              <div
+                onPointerDown={(e) => startDrag('main', e)}
+                style={{ touchAction: 'none' }}
+                className="mac98-titlebar border-b-[2px] border-[#090909] px-2.5 py-1.5 flex items-center justify-between cursor-grab active:cursor-grabbing bg-[#F2ECE4]"
+              >
+                <span className="w-3.5 h-3.5 bg-[#FFFDF9] border-[1.5px] border-[#090909] inline-block" />
+                <span className="bg-[#FFFDF9] px-2.5 font-pixel text-base tracking-widest uppercase border border-[#090909]">
+                  WINDERVALE.EXE
+                </span>
+                <span className="bg-[#1D39C4] text-white px-1.5 font-pixel text-xs">
+                  DRAG
+                </span>
+              </div>
 
-            <InstallAppButton variant="masthead" />
+              <div className="p-6 sm:p-7 space-y-5">
+                <p className="font-fun text-lg sm:text-xl leading-relaxed text-[#090909]">
+                  No algorithmic scoring. No vanity metrics. No corporate feed. Just filmmakers, musicians, writers, photographers, and designers building master works together in unmediated studio spaces.
+                </p>
 
-            <button
-              type="button"
-              onClick={handleEnter}
-              className={`px-3.5 py-1.5 font-semibold tracking-[0.12em] rounded-xs cursor-pointer transition-colors ${
-                isDark
-                  ? 'bg-[#F7F2E8] text-[#0C0B0A] hover:bg-[#E2A84B]'
-                  : 'bg-[#141414] text-[#F7F2E8] hover:bg-[#8B2635]'
-              }`}
-            >
-              ENTER STUDIO &rarr;
-            </button>
+                <div className="flex flex-wrap gap-2 font-pixel text-base">
+                  <span className="px-2 py-0.5 bg-[#E8C5C8] border border-[#090909]">HUMAN MAP</span>
+                  <span className="px-2 py-0.5 bg-[#F2ECE4] border border-[#090909]">12 STUDIO MODULES</span>
+                  <span className="px-2 py-0.5 bg-[#1D39C4] text-white border border-[#090909]">SHA-256 SLIP SHEETS</span>
+                  <span className="px-2 py-0.5 bg-[#7A1F2B] text-white border border-[#090909]">RIGHTS &amp; SPLITS</span>
+                </div>
+
+                <div className="pt-2 flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={handleEnter}
+                    className="group inline-flex items-center gap-2.5 px-6 py-3 bg-[#090909] hover:bg-[#7A1F2B] text-[#F2ECE4] border-[2px] border-[#090909] font-shrikhand text-lg tracking-wide shadow-[4px_4px_0px_#1D39C4] hover:shadow-[2px_2px_0px_#090909] hover:translate-x-0.5 hover:translate-y-0.5 transition-all cursor-pointer"
+                  >
+                    <span>enter windervale</span>
+                    <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={scrollToZine}
+                    className="px-4 py-3 bg-[#F2ECE4] hover:bg-[#E8C5C8] text-[#090909] border-[2px] border-[#090909] font-pixel text-lg uppercase tracking-wider cursor-pointer transition-colors"
+                  >
+                    OPEN ZINE &darr;
+                  </button>
+
+                  <InstallAppButton variant="hero" />
+                </div>
+              </div>
+            </div>
+
+            {/* RIGHT STACK: WINDOW 2 (STRANGE_ORACLE.TXT) + WINDOW 3 (TAPE_DECK.WAV) */}
+            <div className="lg:col-span-6 space-y-6">
+              {/* WINDOW 2: STRANGE_ORACLE.TXT */}
+              <div
+                data-window="true"
+                onMouseDown={() => setTopWin('oracle')}
+                style={{
+                  transform: `translate(${winPos.oracle.x}px, ${winPos.oracle.y}px) rotate(1deg)`,
+                  zIndex: topWin === 'oracle' ? 30 : 11,
+                }}
+                className="bg-[#E8C5C8] text-[#090909] border-[2.5px] border-[#090909] shadow-[6px_6px_0px_#090909] relative"
+              >
+                <div
+                  onPointerDown={(e) => startDrag('oracle', e)}
+                  style={{ touchAction: 'none' }}
+                  className="bg-[#090909] text-[#F2ECE4] px-3 py-1.5 flex items-center justify-between cursor-grab active:cursor-grabbing font-pixel text-base tracking-widest"
+                >
+                  <span>STRANGE_ORACLE.TXT</span>
+                  <span className="text-[#E8C5C8]">SLIP #{fortuneIdx + 1}/0{WEIRD_FORTUNES.length}</span>
+                </div>
+
+                <div className="p-5 sm:p-6 space-y-4">
+                  <p className="font-arthouse italic text-2xl sm:text-3xl leading-snug text-[#090909]">
+                    “{WEIRD_FORTUNES[fortuneIdx]}”
+                  </p>
+                  <div className="flex items-center justify-between gap-3 pt-1">
+                    <span className="font-scribble text-lg text-[#7A1F2B] font-bold">
+                      pulled from the studio desk
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setFortuneIdx((i) => (i + 1) % WEIRD_FORTUNES.length)}
+                      className="px-3.5 py-1.5 bg-[#FFFDF9] hover:bg-[#090909] hover:text-[#FFFDF9] text-[#090909] border-[2px] border-[#090909] font-pixel text-base uppercase tracking-wider cursor-pointer transition-colors shrink-0"
+                    >
+                      PULL ANOTHER &rarr;
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* WINDOW 3: TAPE_DECK.WAV (Real Web Audio Ambient Lo-Fi Synth!) */}
+              <div
+                data-window="true"
+                onMouseDown={() => setTopWin('tape')}
+                style={{
+                  transform: `translate(${winPos.tape.x}px, ${winPos.tape.y}px) rotate(-1deg)`,
+                  zIndex: topWin === 'tape' ? 30 : 10,
+                }}
+                className="bg-[#090909] text-[#F2ECE4] border-[2.5px] border-[#090909] shadow-[6px_6px_0px_#7A1F2B] relative"
+              >
+                <div
+                  onPointerDown={(e) => startDrag('tape', e)}
+                  style={{ touchAction: 'none' }}
+                  className="bg-[#1D39C4] text-[#F2ECE4] border-b-[2px] border-[#090909] px-3 py-1 flex items-center justify-between cursor-grab active:cursor-grabbing font-pixel text-base tracking-widest"
+                >
+                  <span>DARKROOM_TAPE.WAV</span>
+                  <span>{tapePlaying ? '● ROLLING' : '■ STOPPED'}</span>
+                </div>
+
+                <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    {/* Spinning Tape Reel */}
+                    <div
+                      className={`w-12 h-12 rounded-full border-2 border-[#E8C5C8] flex items-center justify-center shrink-0 ${
+                        tapePlaying ? 'animate-wv-spin' : ''
+                      }`}
+                    >
+                      <DoodleStar className="w-6 h-6 text-[#E8C5C8]" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-pixel text-xl leading-none tracking-wider text-[#F2ECE4]">
+                        SIDE A: STUDIO HUM
+                      </p>
+                      <p className="font-scribble text-base text-[#E8C5C8] truncate">
+                        {tapePlaying
+                          ? 'warm lo-fi analog synth playing live'
+                          : 'click play for subtle darkroom tape drone'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={toggleTapeSound}
+                    className={`px-4 py-2 border-[2px] font-pixel text-lg uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 ${
+                      tapePlaying
+                        ? 'bg-[#7A1F2B] text-white border-[#F2ECE4]'
+                        : 'bg-[#F2ECE4] text-[#090909] border-[#F2ECE4] hover:bg-[#E8C5C8]'
+                    }`}
+                  >
+                    {tapePlaying ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+                    <span>{tapePlaying ? 'STOP' : 'PLAY'}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
+        </div>
+      </section>
+
+      {/* ====================================================================
+          WEIRD DIAGONAL RISOGRAPH TICKER RIBBON
+          ==================================================================== */}
+      <div className="w-full bg-[#1D39C4] text-[#F2ECE4] border-y-[2.5px] border-[#090909] py-2.5 overflow-hidden relative z-10">
+        <div className="animate-wv-marquee font-pixel text-xl sm:text-2xl tracking-[0.18em] uppercase whitespace-nowrap">
+          <span className="pr-8">
+            ★ FIND PEOPLE ★ MEET ★ CONNECT ★ MAKE ★ BUILD ★ PROTECT ★ REMEMBER ★ COMPLETE ★ ZERO ALGORITHMS ★ ZERO SLOP ★ HUMAN MAP ★
+          </span>
+          <span className="pr-8">
+            ★ FIND PEOPLE ★ MEET ★ CONNECT ★ MAKE ★ BUILD ★ PROTECT ★ REMEMBER ★ COMPLETE ★ ZERO ALGORITHMS ★ ZERO SLOP ★ HUMAN MAP ★
+          </span>
         </div>
       </div>
 
       {/* ====================================================================
-          MAIN EDITORIAL DESK CONTAINER
+          SECTION 2: PHOTOCOPIED UNDERGROUND ZINE FOLD-OUT (THE 8 MOVEMENTS)
           ==================================================================== */}
-      <div
-        className={`w-full max-w-7xl mx-auto px-4 sm:px-8 md:px-12 relative z-10 transition-all duration-300 ${
-          isExiting ? 'animate-page-turn' : ''
-        }`}
+      <section
+        id="how-windervale-works"
+        className="w-full max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 py-16 sm:py-20 space-y-12 relative z-10 scroll-mt-12"
       >
-        {/* ====================================================================
-            HERO: THE LIVING STUDIO DESK
-            ==================================================================== */}
-        <section className="pt-10 pb-14 lg:pt-14 lg:pb-20 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-          {/* LEFT 7 COLUMNS: Typography, Manifesto & Primary Actions */}
-          <div className="lg:col-span-7 space-y-7">
-            {/* Edition Eyebrow */}
-            <div className="flex flex-wrap items-center gap-2.5 font-mono text-[10px] tracking-[0.2em] uppercase">
-              <span className="px-2.5 py-1 bg-[#8B2635] text-[#F7F2E8] font-semibold">
-                EDITION 01 &middot; FOUNDING COHORT
-              </span>
-              <span className={isDark ? 'text-white/55' : 'text-black/55'}>
-                AUTONOMOUS STUDIO ENVIRONMENT
-              </span>
-            </div>
-
-            {/* Giant Signature Wordmark + Hand-Drawn Ink Sparkle */}
-            <div className="relative space-y-3">
-              <div className="relative inline-block">
-                <h1
-                  className={`font-brand text-[clamp(4.4rem,12vw,8.75rem)] leading-[0.88] lowercase tracking-normal transition-colors ${
-                    isDark ? 'text-[#F7F2E8]' : 'text-[#141414]'
-                  }`}
-                >
-                  windervale
-                </h1>
-                <DoodleSparkleCluster
-                  className={`w-9 h-9 sm:w-11 sm:h-11 absolute -top-3 -right-8 sm:-right-11 animate-wv-float ${
-                    isDark ? 'text-[#E2A84B]' : 'text-[#8B2635]'
-                  }`}
-                />
-              </div>
-
-              <p
-                className={`font-fun italic text-2xl sm:text-3xl md:text-[38px] leading-[1.18] max-w-2xl ${
-                  isDark ? 'text-[#F7F2E8]/90' : 'text-[#141414]/90'
-                }`}
-              >
-                a complete infrastructure for creative people.
-              </p>
-            </div>
-
-            {/* Quiet Unboxed Editorial Manifesto */}
-            <div
-              className={`max-w-xl pl-4 border-l-2 space-y-2.5 ${
-                isDark ? 'border-[#E2A84B]/70' : 'border-[#8B2635]/70'
-              }`}
-            >
-              <p
-                className={`font-serif text-base sm:text-lg leading-relaxed ${
-                  isDark ? 'text-[#F7F2E8]/75' : 'text-[#141414]/75'
-                }`}
-              >
-                Remember when the internet felt handmade, weird, and genuinely human? Windervale brings that spirit back for independent filmmakers, musicians, writers, photographers, and designers.
-              </p>
-              <p
-                className={`font-mono text-[11px] uppercase tracking-[0.12em] ${
-                  isDark ? 'text-[#E2A84B]/90' : 'text-[#8B2635]'
-                }`}
-              >
-                No algorithms &middot; No follower counts &middot; Just real work &amp; protected credits
-              </p>
-            </div>
-
-            {/* Primary Hero CTAs */}
-            <div className="pt-2 flex flex-wrap items-center gap-3.5">
-              <button
-                onClick={handleEnter}
-                className={`group inline-flex items-center gap-3 px-7 py-3.5 rounded-xs font-mono text-xs font-bold uppercase tracking-[0.18em] cursor-pointer transition-all ${
-                  isDark
-                    ? 'bg-[#F7F2E8] text-[#0C0B0A] hover:bg-[#E2A84B]'
-                    : 'bg-[#141414] text-[#F7F2E8] hover:bg-[#8B2635]'
-                }`}
-              >
-                <span>Enter Windervale</span>
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-              </button>
-
-              <button
-                type="button"
-                onClick={scrollToMovements}
-                className={`inline-flex items-center gap-2 px-5 py-3.5 rounded-xs border font-mono text-xs uppercase tracking-[0.14em] cursor-pointer transition-colors ${
-                  isDark
-                    ? 'border-white/20 text-white/80 hover:border-white hover:text-white'
-                    : 'border-black/20 text-black/80 hover:border-black hover:text-black'
-                }`}
-              >
-                <span>The 8 Movements &darr;</span>
-              </button>
-
-              <InstallAppButton variant="hero" />
-            </div>
-
-            {/* Playful Interactive Studio Mini-Toys Row */}
-            <div
-              className={`pt-4 flex flex-wrap items-center gap-4 border-t font-mono text-[10px] uppercase tracking-wider ${
-                isDark ? 'border-white/10 text-white/55' : 'border-black/10 text-black/55'
-              }`}
-            >
-              {/* Clickable Clapperboard Take Counter */}
-              <button
-                type="button"
-                onClick={handleClap}
-                className={`inline-flex items-center gap-2 px-3 py-1.5 border rounded-xs cursor-pointer transition-all ${
-                  clapping ? 'scale-95 bg-[#E2A84B] text-black border-[#E2A84B]' : ''
-                } ${
-                  !clapping && isDark
-                    ? 'border-white/15 hover:border-[#E2A84B] text-white/80'
-                    : !clapping
-                      ? 'border-black/15 hover:border-black text-black/80'
-                      : ''
-                }`}
-                title="Click to snap the studio slate!"
-              >
-                <DoodleClapper className={`w-4 h-4 transition-transform ${clapping ? '-rotate-12' : ''}`} />
-                <span>SLATE · TAKE {String(takeCount).padStart(2, '0')}</span>
-              </button>
-
-              {/* Clickable Ink Stamp */}
-              <button
-                type="button"
-                onClick={() => setStamped(true)}
-                className={`inline-flex items-center gap-2 px-3 py-1.5 border rounded-xs cursor-pointer transition-colors ${
-                  isDark
-                    ? 'border-white/15 hover:border-[#8B2635] text-white/80'
-                    : 'border-black/15 hover:border-[#8B2635] text-black/80'
-                }`}
-                title="Stamp your archival studio pass"
-              >
-                <Stamp className="w-3.5 h-3.5 text-[#8B2635]" />
-                <span>{stamped ? 'Pass Stamped ✓' : 'Stamp Studio Pass'}</span>
-              </button>
-
-              <span className="hidden sm:inline opacity-60">
-                Try clicking the desk cards &rarr;
-              </span>
-            </div>
+        {/* Asymmetric Zine Spread Header */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b-[2.5px] border-current pb-6">
+          <div className="space-y-1">
+            <span className="font-pixel text-xl tracking-widest uppercase text-[#7A1F2B] block">
+              FOLD-OUT ZINE // CLICK ANY CUTOUT TO FLIP IT OVER
+            </span>
+            <h2 className="font-shrikhand text-4xl sm:text-5xl lg:text-6xl leading-none">
+              the 8 movements
+            </h2>
           </div>
+          <p className="font-scribble text-2xl sm:text-3xl max-w-sm leading-tight text-[#1D39C4]">
+            how a stray idea turns into a finished, protected work.
+          </p>
+        </div>
 
-          {/* RIGHT 5 COLUMNS: Interactive Tactile Studio Contact-Sheet Desk */}
-          <div className="lg:col-span-5 relative pt-2 pb-8 sm:py-6 flex flex-col items-center">
-            {/* Background Deck Card (Tilted Archival Sheet) */}
-            <div className="relative w-full max-w-md">
+        {/* Staggered Tilted Risograph Cutouts Taped to the Page */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 pt-2">
+          {ZINE_MOVEMENTS.map((m) => {
+            const isFlipped = Boolean(flippedCards[m.num]);
+            const Icon = m.Icon;
+            return (
               <div
-                onClick={handleShuffleDeck}
-                className={`absolute inset-0 rounded-sm border transform rotate-3 translate-x-2 translate-y-2 transition-all cursor-pointer ${
-                  isDark
-                    ? 'bg-[#171513] border-white/15'
-                    : 'bg-[#EDE4D6] border-black/15'
-                }`}
+                key={m.num}
+                onClick={() =>
+                  setFlippedCards((prev) => ({ ...prev, [m.num]: !prev[m.num] }))
+                }
+                className={`${m.bg} ${m.text} ${m.tilt} hover:rotate-0 border-[2.5px] border-[#090909] p-6 shadow-[6px_6px_0px_#090909] hover:shadow-[9px_9px_0px_#090909] hover:-translate-y-1 transition-all duration-200 cursor-pointer relative flex flex-col justify-between min-h-[270px]`}
               >
-                <div className="p-5 opacity-40 font-mono text-[10px] uppercase tracking-widest">
-                  {nextCard.tag}
-                </div>
-              </div>
+                {/* Faux Translucent Zine Masking Tape (Dusty Rose / Silver — NO yellow!) */}
+                <span
+                  className={`pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 w-16 h-5 ${m.tape} border border-[#090909]/25 -rotate-2`}
+                />
 
-              {/* Active Front Interactive Artifact Card */}
-              <div
-                onClick={handleShuffleDeck}
-                className={`relative rounded-sm border p-6 sm:p-7 space-y-5 cursor-pointer transition-all duration-300 hover:-translate-y-1 ${
-                  isDark
-                    ? 'bg-[#FBF6F0] text-[#141414] border-white/25'
-                    : 'bg-white text-[#141414] border-black/20'
-                }`}
-                title="Click to shuffle through studio artifacts"
-              >
-                {/* Top Perforated Film Edge */}
-                <div className="flex items-center justify-between border-b border-black/12 pb-3 font-mono text-[10px] uppercase tracking-[0.14em]">
-                  <span className="font-bold text-black/75">{activeCard.tag}</span>
-                  <span className="inline-flex items-center gap-1 text-black/45">
-                    <span>{cardIdx + 1}/{CONTACT_CARDS.length}</span>
-                    <RotateCw className="w-3 h-3" />
-                  </span>
-                </div>
+                {!isFlipped ? (
+                  <>
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="font-shrikhand text-4xl leading-none">
+                          {m.num}
+                        </span>
+                        <Icon className={`w-7 h-7 ${m.accent}`} />
+                      </div>
 
-                {/* Custom Live Visual Artwork Inside Each Card */}
-                <div className="h-40 rounded-xs bg-[#121110] text-[#F7F2E8] p-4 relative overflow-hidden flex flex-col justify-between">
-                  {/* Film Corner Reticles */}
-                  <span className="absolute top-2 left-2 w-2.5 h-2.5 border-t border-l border-white/30" />
-                  <span className="absolute top-2 right-2 w-2.5 h-2.5 border-t border-r border-white/30" />
-                  <span className="absolute bottom-2 left-2 w-2.5 h-2.5 border-b border-l border-white/30" />
-                  <span className="absolute bottom-2 right-2 w-2.5 h-2.5 border-b border-r border-white/30" />
+                      <h3 className="font-arthouse italic text-3xl sm:text-[34px] uppercase tracking-wide leading-none pt-1">
+                        {m.title}
+                      </h3>
 
-                  {activeCard.id === 'map' && (
-                    <div className="h-full flex flex-col justify-between">
-                      <div className="flex items-center justify-between font-mono text-[9px] text-[#E2A84B] tracking-widest uppercase">
-                        <span>GLOBAL HUMAN MAP</span>
-                        <span>LIVE NODES</span>
-                      </div>
-                      <svg viewBox="0 0 280 90" className="w-full h-24 text-white/80">
-                        <path
-                          d="M25,52 Q75,18 130,44 T245,34"
-                          fill="none"
-                          stroke="rgba(226,168,75,0.45)"
-                          strokeWidth="1"
-                          strokeDasharray="3 3"
-                        />
-                        <path
-                          d="M55,65 Q125,22 195,58"
-                          fill="none"
-                          stroke="rgba(255,255,255,0.25)"
-                          strokeWidth="1"
-                        />
-                        {[
-                          { x: 42, y: 44, city: 'NYC' },
-                          { x: 112, y: 34, city: 'LON' },
-                          { x: 132, y: 31, city: 'BER' },
-                          { x: 185, y: 54, city: 'BOM' },
-                          { x: 238, y: 36, city: 'TYO' },
-                        ].map((pt) => (
-                          <g key={pt.city}>
-                            <circle cx={pt.x} cy={pt.y} r="3.5" fill="#E2A84B" />
-                            <circle cx={pt.x} cy={pt.y} r="7" fill="none" stroke="#E2A84B" strokeOpacity="0.35" />
-                            <text x={pt.x} y={pt.y + 15} textAnchor="middle" fill="rgba(255,255,255,0.75)" fontSize="7" fontFamily="monospace">
-                              {pt.city}
-                            </text>
-                          </g>
-                        ))}
-                      </svg>
-                    </div>
-                  )}
-
-                  {activeCard.id === 'tape' && (
-                    <div className="h-full flex flex-col justify-between">
-                      <div className="flex items-center justify-between font-mono text-[9px] text-[#E2A84B] tracking-widest uppercase">
-                        <span>SIDE A · 48KHZ / 24-BIT</span>
-                        <span>ROLLING</span>
-                      </div>
-                      <div className="flex items-center justify-center gap-8 my-auto">
-                        {[0, 1].map((reel) => (
-                          <svg key={reel} viewBox="0 0 60 60" className="w-16 h-16 animate-wv-spin text-[#F7F2E8]">
-                            <circle cx="30" cy="30" r="25" fill="none" stroke="currentColor" strokeWidth="1.5" strokeOpacity="0.6" />
-                            <circle cx="30" cy="30" r="9" fill="none" stroke="#E2A84B" strokeWidth="1.5" />
-                            <line x1="30" y1="6" x2="30" y2="18" stroke="currentColor" strokeWidth="1.5" />
-                            <line x1="10" y1="42" x2="21" y2="35" stroke="currentColor" strokeWidth="1.5" />
-                            <line x1="50" y1="42" x2="39" y2="35" stroke="currentColor" strokeWidth="1.5" />
-                          </svg>
-                        ))}
-                      </div>
-                      <div className="font-mono text-[9px] text-white/50 text-center tracking-widest">
-                        TAPE LOOP · SCORE &amp; SPLIT SHEET LINKED
-                      </div>
-                    </div>
-                  )}
-
-                  {activeCard.id === 'slip' && (
-                    <div className="h-full flex flex-col justify-between font-mono">
-                      <div className="flex items-center justify-between text-[9px] text-[#4ade80] tracking-widest uppercase">
-                        <span>CRYPTOGRAPHIC PROOF</span>
-                        <span>SEALED</span>
-                      </div>
-                      <div className="space-y-1.5 my-auto">
-                        <div className="text-xs font-bold text-white tracking-wider">
-                          WV-SLIP-2026-9A4B-8812
-                        </div>
-                        <div className="text-[9px] text-white/55 break-all leading-relaxed">
-                          SHA256: 7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069
-                        </div>
-                      </div>
-                      <div className="text-[9px] text-white/50 uppercase tracking-widest">
-                        BERNE CONVENTION · WIPO TIME-STAMP
-                      </div>
-                    </div>
-                  )}
-
-                  {activeCard.id === 'zine' && (
-                    <div className="h-full flex flex-col items-center justify-center gap-2 text-center">
-                      <div className="flex items-center gap-4 text-[#E2A84B]">
-                        <DoodleCamera className="w-12 h-10" />
-                        <DoodleEye className="w-9 h-7 text-white" />
-                        <DoodleStar className="w-7 h-7" />
-                      </div>
-                      <p className="font-scribble text-xl text-[#F7F2E8]">
-                        made by humans, for humans
+                      <p className="font-fun text-sm leading-relaxed opacity-90">
+                        {m.desc}
                       </p>
                     </div>
-                  )}
-                </div>
 
-                {/* Card Editorial Copy */}
-                <div className="space-y-1.5">
-                  <h3 className="font-fun font-bold text-lg text-[#141414] leading-snug">
-                    {activeCard.headline}
-                  </h3>
-                  <p className="font-serif italic text-sm text-black/70 leading-relaxed">
-                    {activeCard.caption}
-                  </p>
-                </div>
-
-                {/* Bottom Card Meta + Shuffle Prompt */}
-                <div className="pt-3 border-t border-black/10 flex items-center justify-between font-mono text-[10px] uppercase tracking-wider">
-                  <span
-                    className="px-2 py-0.5 text-white font-semibold"
-                    style={{ backgroundColor: activeCard.accent }}
-                  >
-                    {activeCard.stamp}
-                  </span>
-                  <span className="text-black/50 hover:text-black">
-                    Click card to flip &rarr;
-                  </span>
-                </div>
-
-                {/* Animated Rubber Stamp Overlay when user clicks "Stamp Studio Pass" */}
-                {stamped && (
-                  <div className="animate-wv-stamp pointer-events-none absolute -top-4 -right-3 border-2 border-[#8B2635] bg-[#FBF6F0]/95 text-[#8B2635] px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.16em]">
-                    VERIFIED HUMAN &middot; TAKE {String(takeCount).padStart(2, '0')}
+                    <div className="pt-4 mt-4 border-t border-current/20 flex items-center justify-between gap-2">
+                      <span className={`font-scribble text-lg font-bold leading-tight ${m.accent}`}>
+                        {m.scribble}
+                      </span>
+                      <span className="font-pixel text-sm opacity-60 shrink-0">FLIP &rarr;</span>
+                    </div>
+                  </>
+                ) : (
+                  <div className="h-full flex flex-col justify-between space-y-4">
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between font-pixel text-base tracking-widest opacity-75">
+                        <span>BACKSTAGE // {m.num}</span>
+                        <span>[CLOSE ×]</span>
+                      </div>
+                      <h4 className="font-shrikhand text-2xl leading-tight">
+                        {m.title}
+                      </h4>
+                      <p className="font-fun text-sm leading-relaxed opacity-95">
+                        {m.backstage}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleEnter();
+                      }}
+                      className="w-full py-2 bg-[#090909] text-[#F2ECE4] border border-current font-pixel text-lg uppercase tracking-wider hover:bg-[#7A1F2B] cursor-pointer"
+                    >
+                      TRY INSIDE WINDERVALE &rarr;
+                    </button>
                   </div>
                 )}
               </div>
-
-              {/* Draggable Handmade Margin Sticky Note */}
-              <div
-                onPointerDown={(e) => {
-                  e.stopPropagation();
-                  setDraggingNote(true);
-                  dragOrigin.current = {
-                    startX: e.clientX,
-                    startY: e.clientY,
-                    origX: notePos.x,
-                    origY: notePos.y,
-                  };
-                }}
-                style={{
-                  transform: `translate(${notePos.x}px, ${notePos.y}px) rotate(-3deg)`,
-                  touchAction: 'none',
-                }}
-                className="hidden sm:block absolute -bottom-7 -left-6 z-20 w-52 bg-[#F4E3A1] text-[#141414] border border-black/25 p-3 shadow-md cursor-grab active:cursor-grabbing"
-                title="Drag this studio note anywhere!"
-              >
-                <div className="flex items-center justify-between font-mono text-[8px] uppercase tracking-widest text-black/50 pb-1 border-b border-black/15">
-                  <span>STUDIO NOTE</span>
-                  <Move className="w-2.5 h-2.5" />
-                </div>
-                <p className="font-scribble text-base leading-tight pt-1.5 text-black">
-                  “find people worth making things with.” (drag me!)
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      {/* ====================================================================
-          35MM PERFORATED FILM-STRIP MARQUEE
-          ==================================================================== */}
-      <div
-        className={`w-full relative z-10 border-y overflow-hidden py-3 ${
-          isDark
-            ? 'border-white/15 bg-[#131210] text-[#F7F2E8]/80'
-            : 'border-black/15 bg-[#141414] text-[#F7F2E8]'
-        }`}
-      >
-        {/* Top Sprocket Perforations */}
-        <div
-          className="h-1.5 w-full mb-2 opacity-25"
-          style={{
-            backgroundImage: 'repeating-linear-gradient(90deg, #F7F2E8 0px, #F7F2E8 8px, transparent 8px, transparent 22px)',
-          }}
-        />
-        <div className="animate-wv-marquee font-mono text-[11px] uppercase tracking-[0.2em] whitespace-nowrap">
-          <span className="pr-4">{marqueePhrase}</span>
-          <span className="pr-4">{marqueePhrase}</span>
+            );
+          })}
         </div>
-        {/* Bottom Sprocket Perforations */}
-        <div
-          className="h-1.5 w-full mt-2 opacity-25"
-          style={{
-            backgroundImage: 'repeating-linear-gradient(90deg, #F7F2E8 0px, #F7F2E8 8px, transparent 8px, transparent 22px)',
-          }}
-        />
-      </div>
 
-      {/* ====================================================================
-          SECTION 2: INTERACTIVE 8 MOVEMENTS — FILM CONTACT SHEET & INDEX
-          ==================================================================== */}
-      <div className="w-full max-w-7xl mx-auto px-4 sm:px-8 md:px-12 relative z-10">
-        <section id="how-windervale-works" className="py-16 lg:py-20 space-y-10 scroll-mt-14">
-          {/* Section Header */}
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-current/15">
-            <div className="space-y-1.5">
-              <span
-                className={`font-mono text-[10px] uppercase tracking-[0.2em] block ${
-                  isDark ? 'text-[#E2A84B]' : 'text-[#8B2635]'
-                }`}
+        {/* ====================================================================
+            GIANT WEIRD COLLAGE DOORWAY CTA
+            ==================================================================== */}
+        <div className="pt-10 max-w-3xl mx-auto">
+          <div className="bg-[#090909] text-[#F2ECE4] border-[3px] border-[#090909] shadow-[10px_10px_0px_#7A1F2B] p-7 sm:p-10 relative overflow-hidden">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 relative z-10">
+              <div className="space-y-2">
+                <span className="font-pixel text-xl text-[#E8C5C8] tracking-widest block">
+                  DOORWAY // FOUNDING COHORT 2026
+                </span>
+                <h3 className="font-brand text-5xl sm:text-6xl lowercase leading-none text-[#F2ECE4]">
+                  come inside.
+                </h3>
+                <p className="font-fun italic text-sm sm:text-base text-[#F2ECE4]/80 max-w-md">
+                  Open the Human Map, submit your monograph, and build with people who actually care about craft.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleEnter}
+                className="px-8 py-4 bg-[#E8C5C8] hover:bg-[#1D39C4] text-[#090909] hover:text-[#F2ECE4] border-[2.5px] border-[#F2ECE4] font-shrikhand text-2xl tracking-wide cursor-pointer transition-colors shrink-0 shadow-[4px_4px_0px_#F2ECE4]"
               >
-                Studio Operating Protocol &middot; Interactive Contact Sheet
-              </span>
-              <h2 className="font-arthouse text-3xl sm:text-4xl lg:text-5xl uppercase tracking-wide leading-none">
-                The 8 Movements
-              </h2>
+                ENTER &rarr;
+              </button>
             </div>
-            <p className={`font-fun italic text-sm max-w-md ${isDark ? 'text-white/60' : 'text-black/60'}`}>
-              Click any movement below to inspect it on the light-table, from finding your first collaborator to archiving the final master.
+          </div>
+        </div>
+
+        {/* Dedicated Standalone Mobile Atelier Plaque */}
+        <StandaloneAppPlaque />
+
+        {/* ====================================================================
+            1998 VISITOR HIT-COUNTER + EARLY-WEB BADGE WALL + COLOPHON FOOTER
+            ==================================================================== */}
+        <div className="pt-8 space-y-5 text-center">
+          {/* Early-Web Clickable Stickers */}
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            {EARLY_WEB_STICKERS.map((s) => (
+              <button
+                key={s.label}
+                type="button"
+                onClick={() => setStickerNote(stickerNote === s.note ? null : s.note)}
+                className={`${s.bg} border-[2px] border-[#090909] px-3 py-1 font-pixel text-base tracking-widest uppercase shadow-[2px_2px_0px_#090909] hover:-translate-y-0.5 transition-transform cursor-pointer`}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+
+          {stickerNote && (
+            <p className="font-scribble text-2xl text-[#7A1F2B] font-bold animate-editorial-fade">
+              {stickerNote}
             </p>
-          </div>
+          )}
 
-          {/* Interactive 2-Column Contact Sheet Layout */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-            {/* Left 5 Columns: Tactile Numbered Index */}
-            <div
-              className={`lg:col-span-5 divide-y border-y ${
-                isDark ? 'divide-white/10 border-white/10' : 'divide-black/10 border-black/10'
-              }`}
-            >
-              {MOVEMENTS.map((m, idx) => {
-                const isSelected = idx === activeMovementIdx;
-                return (
-                  <button
-                    key={m.num}
-                    type="button"
-                    onClick={() => setActiveMovementIdx(idx)}
-                    onMouseEnter={() => setActiveMovementIdx(idx)}
-                    className={`w-full py-3.5 px-4 flex items-center justify-between gap-3 text-left cursor-pointer transition-all ${
-                      isSelected
-                        ? isDark
-                          ? 'bg-[#F7F2E8] text-[#0C0B0A]'
-                          : 'bg-[#141414] text-[#F7F2E8]'
-                        : isDark
-                          ? 'hover:bg-white/5 text-[#F7F2E8]/80'
-                          : 'hover:bg-black/5 text-[#141414]/80'
-                    }`}
-                  >
-                    <div className="flex items-baseline gap-4 min-w-0">
-                      <span
-                        className={`font-mono text-xs tracking-wider shrink-0 ${
-                          isSelected ? 'font-bold opacity-100' : 'opacity-40'
-                        }`}
-                      >
-                        {m.num}
-                      </span>
-                      <span className="font-arthouse text-xl sm:text-2xl uppercase tracking-wide truncate">
-                        {m.title}
-                      </span>
-                    </div>
-                    <span className="font-mono text-[9px] uppercase tracking-widest opacity-55 shrink-0 hidden sm:inline">
-                      {m.frame}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Right 7 Columns: Illuminated Light-Table Frame Preview */}
-            <div
-              className={`lg:col-span-7 border p-6 sm:p-10 flex flex-col justify-between gap-8 relative ${
-                isDark
-                  ? 'bg-[#141311] border-white/15'
-                  : 'bg-white border-black/15'
-              }`}
-            >
-              {/* Film Strip Frame Header */}
-              <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.16em] opacity-60 pb-4 border-b border-current/15">
-                <span>{activeMovement.frame} &middot; KODAK TRI-X 400</span>
-                <span>{activeMovement.num} / 08</span>
-              </div>
-
-              {/* Center Illuminated Display */}
-              <div className="space-y-6 my-auto">
-                <div className="flex items-center gap-4">
-                  <div
-                    className={`w-14 h-14 flex items-center justify-center border rounded-xs ${
-                      isDark
-                        ? 'border-[#E2A84B]/50 text-[#E2A84B] bg-[#E2A84B]/5'
-                        : 'border-[#8B2635]/40 text-[#8B2635] bg-[#8B2635]/5'
-                    }`}
-                  >
-                    <ActiveMovementIcon className="w-8 h-8" />
-                  </div>
-                  <div>
-                    <span className="font-mono text-[10px] uppercase tracking-[0.16em] opacity-55 block">
-                      Movement {activeMovement.num}
-                    </span>
-                    <h3 className="font-arthouse text-3xl sm:text-5xl uppercase tracking-wide leading-none">
-                      {activeMovement.title}
-                    </h3>
-                  </div>
-                </div>
-
-                <p className="font-serif text-lg sm:text-xl leading-relaxed opacity-90 max-w-xl">
-                  {activeMovement.desc}
-                </p>
-
-                {/* Handwritten Studio Margin Note */}
-                <div className="flex items-center gap-2.5 pt-2">
-                  <Sparkles className={`w-4 h-4 shrink-0 ${isDark ? 'text-[#E2A84B]' : 'text-[#8B2635]'}`} />
-                  <p className={`font-scribble text-2xl ${isDark ? 'text-[#E2A84B]' : 'text-[#8B2635]'}`}>
-                    “{activeMovement.scribble}”
-                  </p>
-                </div>
-
-                <p className="font-mono text-[10px] uppercase tracking-[0.16em] opacity-50">
-                  {activeMovement.detail}
-                </p>
-              </div>
-
-              {/* Bottom Frame Controls */}
-              <div className="pt-5 border-t border-current/15 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setActiveMovementIdx((i) => (i - 1 + MOVEMENTS.length) % MOVEMENTS.length)
-                    }
-                    className="px-3 py-1.5 border border-current/20 hover:border-current font-mono text-[10px] uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                  >
-                    <ArrowLeft className="w-3 h-3" />
-                    <span>Prev</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveMovementIdx((i) => (i + 1) % MOVEMENTS.length)}
-                    className="px-3 py-1.5 border border-current/20 hover:border-current font-mono text-[10px] uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                  >
-                    <span>Next</span>
-                    <ArrowRight className="w-3 h-3" />
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleEnter}
-                  className="font-mono text-[11px] uppercase tracking-[0.14em] font-bold underline underline-offset-4 hover:opacity-75 cursor-pointer"
-                >
-                  Open inside Windervale &rarr;
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* ====================================================================
-              PERFORATED CINEMA ADMISSION TICKET CTA
-              ==================================================================== */}
-          <div className="pt-8 max-w-2xl mx-auto">
+          {/* Classic 1998 Glowing Pixel Hit Counter */}
+          <div className="pt-2 flex flex-col items-center gap-1.5">
             <button
               type="button"
-              onClick={handleEnter}
-              className={`w-full text-left relative overflow-hidden border transition-all duration-200 cursor-pointer group ${
-                isDark
-                  ? 'bg-[#FBF6F0] text-[#141414] border-white/25 hover:bg-[#E2A84B]'
-                  : 'bg-[#141414] text-[#F7F2E8] border-black hover:bg-[#8B2635]'
-              }`}
+              onClick={() => setVisitorCount((c) => c + 1)}
+              className="inline-flex items-center gap-3 bg-[#090909] text-[#E8C5C8] border-[2px] border-[#090909] px-4 py-1.5 font-pixel text-xl tracking-[0.22em] cursor-pointer hover:bg-[#1D39C4] hover:text-white transition-colors"
+              title="Classic 1998 web hit counter (click to ring it!)"
             >
-              {/* Left & Right Ticket Punch Notches */}
-              <span
-                className={`w-5 h-5 rounded-full absolute -left-2.5 top-1/2 -translate-y-1/2 ${
-                  isDark ? 'bg-[#0C0B0A]' : 'bg-[#F5EFE6]'
-                }`}
-              />
-              <span
-                className={`w-5 h-5 rounded-full absolute -right-2.5 top-1/2 -translate-y-1/2 ${
-                  isDark ? 'bg-[#0C0B0A]' : 'bg-[#F5EFE6]'
-                }`}
-              />
-
-              <div className="grid grid-cols-1 sm:grid-cols-12">
-                <div className="sm:col-span-9 p-6 sm:p-7 space-y-2.5">
-                  <div className="flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.2em] opacity-65">
-                    <span>ADMIT ONE &middot; STUDIO ACCESS PASS</span>
-                    <span>NO. 002026</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <h3 className="font-arthouse text-3xl sm:text-4xl uppercase tracking-wide leading-none">
-                      Enter Windervale
-                    </h3>
-                    <ArrowRight className="w-6 h-6 group-hover:translate-x-1.5 transition-transform shrink-0" />
-                  </div>
-                  <p className="font-fun italic text-xs sm:text-sm opacity-75">
-                    Human map, verified creative dossiers, and 12 private workspace modules.
-                  </p>
-                </div>
-
-                {/* Tear-off Stub */}
-                <div className="sm:col-span-3 border-t sm:border-t-0 sm:border-l border-dashed border-current/30 p-4 sm:p-5 flex sm:flex-col items-center justify-between text-center font-mono text-[9px] uppercase tracking-widest">
-                  <span className="font-bold">COHORT 01</span>
-                  <div
-                    className="h-6 w-20 sm:w-full sm:h-10 opacity-75 my-1"
-                    style={{
-                      backgroundImage:
-                        'repeating-linear-gradient(90deg, currentColor 0px, currentColor 2px, transparent 2px, transparent 4px, currentColor 4px, currentColor 5px, transparent 5px, transparent 9px)',
-                    }}
-                  />
-                  <span className="opacity-70">APPLY / LOGIN</span>
-                </div>
-              </div>
+              <span className="text-xs tracking-widest opacity-70">GUESTBOOK COUNTER</span>
+              <span className="bg-[#1b1b1b] px-2 py-0.5 text-[#F2ECE4] border border-white/20">
+                {String(visitorCount).padStart(6, '0')}
+              </span>
             </button>
           </div>
+        </div>
 
-          {/* Dedicated Standalone Mobile Atelier Plaque */}
-          <StandaloneAppPlaque />
-
-          {/* ====================================================================
-              EARLY-WEB 88x31 HANDMADE STUDIO BADGE RACK
-              ==================================================================== */}
-          <div className="pt-8 space-y-3 text-center">
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              {EARLY_WEB_BADGES.map((b) => (
-                <button
-                  key={b.label}
-                  type="button"
-                  onClick={() => setActiveBadgeNote(activeBadgeNote === b.note ? null : b.note)}
-                  className={`px-2.5 py-1 border font-mono text-[9px] uppercase tracking-[0.14em] cursor-pointer transition-colors ${
-                    isDark
-                      ? 'border-white/20 bg-white/5 text-white/75 hover:border-[#E2A84B] hover:text-[#E2A84B]'
-                      : 'border-black/20 bg-black/5 text-black/75 hover:border-[#8B2635] hover:text-[#8B2635]'
-                  }`}
-                >
-                  [{b.label}]
-                </button>
-              ))}
-            </div>
-            {activeBadgeNote && (
-              <p className={`font-fun italic text-xs animate-editorial-fade ${isDark ? 'text-[#E2A84B]' : 'text-[#8B2635]'}`}>
-                {activeBadgeNote}
-              </p>
-            )}
-          </div>
-
-          {/* Colophon Footer */}
-          <footer
-            className={`pt-8 mt-6 border-t flex flex-col sm:flex-row items-center justify-between gap-3 font-mono text-[10px] uppercase tracking-[0.16em] text-center sm:text-left ${
-              isDark ? 'border-white/12 text-white/50' : 'border-black/12 text-black/50'
-            }`}
+        {/* Colophon Footer */}
+        <footer className="pt-8 mt-6 border-t-[2px] border-current/25 flex flex-col sm:flex-row items-center justify-between gap-3 font-pixel text-lg uppercase tracking-widest text-center sm:text-left opacity-80">
+          <span>WINDERVALE PRESS // HAND-BUILT</span>
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent('windervale_open_cookies'))}
+            className="hover:text-[#7A1F2B] underline underline-offset-4 cursor-pointer"
           >
-            <span>PUBLISHED BY WINDERVALE PRESS</span>
-            <button
-              type="button"
-              onClick={() => window.dispatchEvent(new CustomEvent('windervale_open_cookies'))}
-              className="hover:opacity-100 underline underline-offset-4 cursor-pointer"
-            >
-              COOKIES &amp; PRIVACY PROTOCOL
-            </button>
-            <span>&copy; 2026 WINDERVALE</span>
-          </footer>
-        </section>
-      </div>
+            COOKIES &amp; PRIVACY PROTOCOL
+          </button>
+          <span>&copy; 2026 WINDERVALE</span>
+        </footer>
+      </section>
     </div>
   );
 };
