@@ -374,3 +374,68 @@
 .animate-ink-appearance {
   animation: inkAppearance 1.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+/* Handmade Studio Desk & Early-Web Homepage Animations */
+@keyframes wvMarquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-wv-marquee {
+  display: flex;
+  width: max-content;
+  animation: wvMarquee 32s linear infinite;
+}
+
+.animate-wv-marquee:hover {
+  animation-play-state: paused;
+}
+
+@keyframes wvSlowSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-wv-spin {
+  animation: wvSlowSpin 14s linear infinite;
+}
+
+@keyframes wvStampPop {
+  0% {
+    transform: scale(1.35) rotate(-14deg);
+    opacity: 0.2;
+  }
+  65% {
+    transform: scale(0.94) rotate(-7deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(-8deg);
+    opacity: 1;
+  }
+}
+
+.animate-wv-stamp {
+  animation: wvStampPop 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes wvFloatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+.animate-wv-float {
+  animation: wvFloatSlow 5.5s ease-in-out infinite;
+}
