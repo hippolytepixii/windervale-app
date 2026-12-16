@@ -11,9 +11,8 @@ import {
   DoodleLock,
   DoodleMagnifier,
   DoodleSpiral,
-  DoodleStar,
 } from './Doodles';
-import { Volume2, VolumeX, RotateCcw, Eraser, Sparkles, ArrowRight } from 'lucide-react';
+import { RotateCcw, Eraser, Sparkles, ArrowRight } from 'lucide-react';
 
 interface SplashProps {
   onComplete: () => void;
@@ -29,24 +28,11 @@ interface WallMark {
   scale: number;
 }
 
-const WEIRD_FORTUNES = [
-  'the internet used to belong to weirdos. we are taking a quiet corner back.',
-  'shoot on whatever camera is slightly broken enough to feel alive.',
-  'sign the split sheet before the short film gets into a festival.',
-  'nobody ever made a masterpiece while checking their follower count.',
-  'find the sound designer who hears the rain inside your rough cut.',
-  'your unfinished notebook is worth ten thousand algorithmic posts.',
-  'make a film with someone three time zones away at 2 a.m.',
-  'a real credit in the archive outlives every viral clip.',
-  'small rooms make stranger, braver art than stadiums.',
-];
-
 const ZINE_MOVEMENTS = [
   {
     num: '01',
     title: 'FIND PEOPLE',
     desc: 'Browse the Human Map. Discover verified practitioners across cinema, sound, visual art, typography, and architecture.',
-    scribble: 'find the cinematographer who shoots what you hear',
     backstage: 'Search by discipline, medium, or city across the global map without an algorithm deciding who you meet.',
     bg: 'bg-[#FFFDF9]',
     text: 'text-[#090909]',
@@ -59,7 +45,6 @@ const ZINE_MOVEMENTS = [
     num: '02',
     title: 'MEET',
     desc: 'Inspect their Creative Dossier: real background, working philosophy, past works, and active studio availability.',
-    scribble: 'real portfolios, zero follower counts',
     backstage: 'Every monograph shows what they make, what they can offer, and what kind of strange project they are seeking.',
     bg: 'bg-[#090909]',
     text: 'text-[#F2ECE4]',
@@ -72,7 +57,6 @@ const ZINE_MOVEMENTS = [
     num: '03',
     title: 'CONNECT',
     desc: 'Request connection through a direct creative note. Once accepted, an unmediated studio channel opens.',
-    scribble: 'no algorithmic inbox, real studio notes',
     backstage: 'Send an actual letter with your project intent. No cold spam, no read-receipt games.',
     bg: 'bg-[#E8C5C8]',
     text: 'text-[#090909]',
@@ -85,7 +69,6 @@ const ZINE_MOVEMENTS = [
     num: '04',
     title: 'MAKE',
     desc: 'Instantiate a project inside your Workspace: independent film, album, publication, monograph, or exhibition.',
-    scribble: 'the project is the unit',
     backstage: 'Spin up a PIN-lockable private creative room built around the work itself, not chat noise.',
     bg: 'bg-[#1D39C4]',
     text: 'text-[#F2ECE4]',
@@ -98,7 +81,6 @@ const ZINE_MOVEMENTS = [
     num: '05',
     title: 'BUILD',
     desc: 'A dedicated production atelier. Maintain call sheets, scripts, track lists, production milestones, and crew rosters.',
-    scribble: 'call sheets, track lists & dailies',
     backstage: 'Twelve dedicated studio modules plus a freeform custom atelier for rough cuts, stems, and notes.',
     bg: 'bg-[#7A1F2B]',
     text: 'text-[#F2ECE4]',
@@ -111,7 +93,6 @@ const ZINE_MOVEMENTS = [
     num: '06',
     title: 'PROTECT',
     desc: 'Structure clear rights, split sheets, and deal terms. Safeguard intellectual property before the work leaves the studio.',
-    scribble: 'sign agreements before lighting fires',
     backstage: 'Generate immutable SHA-256 time-stamped IP Slip Sheets and structured ownership ledgers.',
     bg: 'bg-[#FFFDF9]',
     text: 'text-[#090909]',
@@ -124,7 +105,6 @@ const ZINE_MOVEMENTS = [
     num: '07',
     title: 'REMEMBER',
     desc: 'Preserve key creative decisions, milestones, and production notes in a permanent, immutable archive.',
-    scribble: 'never forget why you made that cut',
     backstage: 'Keep a permanent production memory so months later you still know why scene 04 got recut.',
     bg: 'bg-[#090909]',
     text: 'text-[#F2ECE4]',
@@ -137,7 +117,6 @@ const ZINE_MOVEMENTS = [
     num: '08',
     title: 'COMPLETE',
     desc: 'Archive the finished piece. Generate cinema-grade credits, verified rights registry, and final master documentation.',
-    scribble: 'permanent cinema slate in the archive',
     backstage: 'Walk away with verified contributor credits, distribution records, and a permanent dossier.',
     bg: 'bg-[#E8C5C8]',
     text: 'text-[#090909]',
@@ -161,7 +140,6 @@ const MARK_COLORS = ['#1D39C4', '#7A1F2B', '#090909'];
 
 export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
   const [isExiting, setIsExiting] = useState(false);
-  const [fortuneIdx, setFortuneIdx] = useState(0);
   const [flippedCards, setFlippedCards] = useState<Record<string, boolean>>({});
   const [wallMarks, setWallMarks] = useState<WallMark[]>([]);
   const [wallDrawOn, setWallDrawOn] = useState(true);
@@ -171,25 +149,14 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
   const [stickerNote, setStickerNote] = useState<string | null>(null);
   const [invertedMood, setInvertedMood] = useState(false);
 
-  // Draggable 1998 desktop windows
-  const [winPos, setWinPos] = useState({
-    main: { x: 0, y: 0 },
-    oracle: { x: 0, y: 0 },
-    tape: { x: 0, y: 0 },
-  });
-  const [topWin, setTopWin] = useState<'main' | 'oracle' | 'tape'>('main');
+  // Draggable 1998 desktop window
+  const [winPos, setWinPos] = useState({ x: 0, y: 0 });
   const draggingWin = useRef<{
-    key: 'main' | 'oracle' | 'tape';
     startX: number;
     startY: number;
     origX: number;
     origY: number;
   } | null>(null);
-
-  // Real Web Audio API weird warm analog tape hum (OFF by default)
-  const [tapePlaying, setTapePlaying] = useState(false);
-  const audioCtxRef = useRef<AudioContext | null>(null);
-  const gainNodeRef = useRef<GainNode | null>(null);
 
   const eyeRef = useRef<HTMLDivElement>(null);
   const heroStageRef = useRef<HTMLElement>(null);
@@ -205,18 +172,15 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
         const dist = Math.min(9, Math.hypot(e.clientX - cx, e.clientY - cy) / 28);
         setPupilOffset({ x: Math.cos(angle) * dist, y: Math.sin(angle) * dist });
       }
-      // Handle dragging windows
+      // Handle dragging window
       if (draggingWin.current) {
-        const { key, startX, startY, origX, origY } = draggingWin.current;
+        const { startX, startY, origX, origY } = draggingWin.current;
         const dx = e.clientX - startX;
         const dy = e.clientY - startY;
-        setWinPos((prev) => ({
-          ...prev,
-          [key]: {
-            x: Math.max(-220, Math.min(220, origX + dx)),
-            y: Math.max(-140, Math.min(180, origY + dy)),
-          },
-        }));
+        setWinPos({
+          x: Math.max(-220, Math.min(220, origX + dx)),
+          y: Math.max(-140, Math.min(180, origY + dy)),
+        });
       }
     };
     const onUp = () => {
@@ -230,72 +194,7 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
     };
   }, []);
 
-  useEffect(() => {
-    return () => {
-      try {
-        audioCtxRef.current?.close();
-      } catch {}
-    };
-  }, []);
-
-  const toggleTapeSound = () => {
-    if (tapePlaying) {
-      if (gainNodeRef.current && audioCtxRef.current) {
-        gainNodeRef.current.gain.exponentialRampToValueAtTime(0.0001, audioCtxRef.current.currentTime + 0.35);
-        setTimeout(() => {
-          try {
-            audioCtxRef.current?.close();
-          } catch {}
-          audioCtxRef.current = null;
-          gainNodeRef.current = null;
-        }, 400);
-      }
-      setTapePlaying(false);
-      return;
-    }
-
-    try {
-      const AudioContextCtor = window.AudioContext || (window as any).webkitAudioContext;
-      const ctx = new AudioContextCtor();
-      const master = ctx.createGain();
-      master.gain.setValueAtTime(0.0001, ctx.currentTime);
-      master.gain.exponentialRampToValueAtTime(0.06, ctx.currentTime + 0.8);
-
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(520, ctx.currentTime);
-
-      // Dreamy weird lo-fi minor-9th analog tape chord (A2, E3, B3, C4)
-      const freqs = [110, 164.81, 246.94, 261.63];
-      freqs.forEach((f, idx) => {
-        const osc = ctx.createOscillator();
-        osc.type = idx % 2 === 0 ? 'triangle' : 'sine';
-        osc.frequency.setValueAtTime(f, ctx.currentTime);
-        // Subtle tape wow/flutter LFO
-        const lfo = ctx.createOscillator();
-        const lfoGain = ctx.createGain();
-        lfo.frequency.setValueAtTime(0.35 + idx * 0.17, ctx.currentTime);
-        lfoGain.gain.setValueAtTime(1.1, ctx.currentTime);
-        lfo.connect(lfoGain);
-        lfoGain.connect(osc.frequency);
-        lfo.start();
-
-        osc.connect(filter);
-        osc.start();
-      });
-
-      filter.connect(master);
-      master.connect(ctx.destination);
-      audioCtxRef.current = ctx;
-      gainNodeRef.current = master;
-      setTapePlaying(true);
-    } catch {
-      setTapePlaying(false);
-    }
-  };
-
   const handleEnter = () => {
-    if (tapePlaying) toggleTapeSound();
     setIsExiting(true);
     setTimeout(() => {
       onComplete();
@@ -307,15 +206,13 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
     if (el) el.scrollIntoView({ behavior: 'smooth' });
   };
 
-  const startDrag = (key: 'main' | 'oracle' | 'tape', e: React.PointerEvent) => {
+  const startDrag = (e: React.PointerEvent) => {
     e.stopPropagation();
-    setTopWin(key);
     draggingWin.current = {
-      key,
       startX: e.clientX,
       startY: e.clientY,
-      origX: winPos[key].x,
-      origY: winPos[key].y,
+      origX: winPos.x,
+      origY: winPos.y,
     };
   };
 
@@ -347,7 +244,7 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
   };
 
   const resetDesk = () => {
-    setWinPos({ main: { x: 0, y: 0 }, oracle: { x: 0, y: 0 }, tape: { x: 0, y: 0 } });
+    setWinPos({ x: 0, y: 0 });
     setWallMarks([]);
   };
 
@@ -436,7 +333,7 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
       <section
         ref={heroStageRef}
         onClick={handleStageClick}
-        className="relative w-full min-h-[88vh] px-4 sm:px-8 lg:px-12 pt-8 pb-16 overflow-hidden cursor-crosshair"
+        className="relative w-full min-h-[78vh] px-4 sm:px-8 lg:px-12 pt-8 pb-16 overflow-hidden cursor-crosshair"
       >
         {/* User-stamped Risograph Ink Marks on the Wall */}
         {wallMarks.map((m) => (
@@ -476,7 +373,7 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
                   ISSUE #01 :: FOUNDING COHORT OPEN
                 </span>
                 <span className="font-scribble text-xl sm:text-2xl text-[#7A1F2B] font-bold">
-                  (psst: click empty paper to stamp it, or drag the windows below!)
+                  (psst: click empty paper to stamp it, or drag the window below!)
                 </span>
               </div>
 
@@ -565,22 +462,21 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
           </div>
 
           {/* ====================================================================
-              3 DRAGGABLE 1998-MAC / UNDERGROUND-ZINE FLOATING WINDOWS
+              DRAGGABLE 1998-MAC / UNDERGROUND-ZINE PORTAL WINDOW
               ==================================================================== */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start pt-2">
-            {/* WINDOW 1: WINDERVALE.EXE (Main Portal Window) */}
+          <div className="pt-2 max-w-3xl">
+            {/* WINDERVALE.EXE (Main Portal Window) */}
             <div
               data-window="true"
-              onMouseDown={() => setTopWin('main')}
               style={{
-                transform: `translate(${winPos.main.x}px, ${winPos.main.y}px)`,
-                zIndex: topWin === 'main' ? 30 : 12,
+                transform: `translate(${winPos.x}px, ${winPos.y}px)`,
+                zIndex: 20,
               }}
-              className="lg:col-span-6 bg-[#FFFDF9] text-[#090909] border-[2.5px] border-[#090909] shadow-[7px_7px_0px_#090909] relative"
+              className="bg-[#FFFDF9] text-[#090909] border-[2.5px] border-[#090909] shadow-[7px_7px_0px_#090909] relative"
             >
               {/* Classic 1997 Striped Mac Titlebar (Drag Handle!) */}
               <div
-                onPointerDown={(e) => startDrag('main', e)}
+                onPointerDown={startDrag}
                 style={{ touchAction: 'none' }}
                 className="mac98-titlebar border-b-[2px] border-[#090909] px-2.5 py-1.5 flex items-center justify-between cursor-grab active:cursor-grabbing bg-[#F2ECE4]"
               >
@@ -593,7 +489,7 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
                 </span>
               </div>
 
-              <div className="p-6 sm:p-7 space-y-5">
+              <div className="p-6 sm:p-8 space-y-5">
                 <p className="font-fun text-lg sm:text-xl leading-relaxed text-[#090909]">
                   No algorithmic scoring. No vanity metrics. No corporate feed. Just filmmakers, musicians, writers, photographers, and designers building master works together in unmediated studio spaces.
                 </p>
@@ -624,103 +520,6 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
                   </button>
 
                   <InstallAppButton variant="hero" />
-                </div>
-              </div>
-            </div>
-
-            {/* RIGHT STACK: WINDOW 2 (STRANGE_ORACLE.TXT) + WINDOW 3 (TAPE_DECK.WAV) */}
-            <div className="lg:col-span-6 space-y-6">
-              {/* WINDOW 2: STRANGE_ORACLE.TXT */}
-              <div
-                data-window="true"
-                onMouseDown={() => setTopWin('oracle')}
-                style={{
-                  transform: `translate(${winPos.oracle.x}px, ${winPos.oracle.y}px) rotate(1deg)`,
-                  zIndex: topWin === 'oracle' ? 30 : 11,
-                }}
-                className="bg-[#E8C5C8] text-[#090909] border-[2.5px] border-[#090909] shadow-[6px_6px_0px_#090909] relative"
-              >
-                <div
-                  onPointerDown={(e) => startDrag('oracle', e)}
-                  style={{ touchAction: 'none' }}
-                  className="bg-[#090909] text-[#F2ECE4] px-3 py-1.5 flex items-center justify-between cursor-grab active:cursor-grabbing font-pixel text-base tracking-widest"
-                >
-                  <span>STRANGE_ORACLE.TXT</span>
-                  <span className="text-[#E8C5C8]">SLIP #{fortuneIdx + 1}/0{WEIRD_FORTUNES.length}</span>
-                </div>
-
-                <div className="p-5 sm:p-6 space-y-4">
-                  <p className="font-arthouse italic text-2xl sm:text-3xl leading-snug text-[#090909]">
-                    “{WEIRD_FORTUNES[fortuneIdx]}”
-                  </p>
-                  <div className="flex items-center justify-between gap-3 pt-1">
-                    <span className="font-scribble text-lg text-[#7A1F2B] font-bold">
-                      pulled from the studio desk
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setFortuneIdx((i) => (i + 1) % WEIRD_FORTUNES.length)}
-                      className="px-3.5 py-1.5 bg-[#FFFDF9] hover:bg-[#090909] hover:text-[#FFFDF9] text-[#090909] border-[2px] border-[#090909] font-pixel text-base uppercase tracking-wider cursor-pointer transition-colors shrink-0"
-                    >
-                      PULL ANOTHER &rarr;
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* WINDOW 3: TAPE_DECK.WAV (Real Web Audio Ambient Lo-Fi Synth!) */}
-              <div
-                data-window="true"
-                onMouseDown={() => setTopWin('tape')}
-                style={{
-                  transform: `translate(${winPos.tape.x}px, ${winPos.tape.y}px) rotate(-1deg)`,
-                  zIndex: topWin === 'tape' ? 30 : 10,
-                }}
-                className="bg-[#090909] text-[#F2ECE4] border-[2.5px] border-[#090909] shadow-[6px_6px_0px_#7A1F2B] relative"
-              >
-                <div
-                  onPointerDown={(e) => startDrag('tape', e)}
-                  style={{ touchAction: 'none' }}
-                  className="bg-[#1D39C4] text-[#F2ECE4] border-b-[2px] border-[#090909] px-3 py-1 flex items-center justify-between cursor-grab active:cursor-grabbing font-pixel text-base tracking-widest"
-                >
-                  <span>DARKROOM_TAPE.WAV</span>
-                  <span>{tapePlaying ? '● ROLLING' : '■ STOPPED'}</span>
-                </div>
-
-                <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    {/* Spinning Tape Reel */}
-                    <div
-                      className={`w-12 h-12 rounded-full border-2 border-[#E8C5C8] flex items-center justify-center shrink-0 ${
-                        tapePlaying ? 'animate-wv-spin' : ''
-                      }`}
-                    >
-                      <DoodleStar className="w-6 h-6 text-[#E8C5C8]" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="font-pixel text-xl leading-none tracking-wider text-[#F2ECE4]">
-                        SIDE A: STUDIO HUM
-                      </p>
-                      <p className="font-scribble text-base text-[#E8C5C8] truncate">
-                        {tapePlaying
-                          ? 'warm lo-fi analog synth playing live'
-                          : 'click play for subtle darkroom tape drone'}
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={toggleTapeSound}
-                    className={`px-4 py-2 border-[2px] font-pixel text-lg uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 ${
-                      tapePlaying
-                        ? 'bg-[#7A1F2B] text-white border-[#F2ECE4]'
-                        : 'bg-[#F2ECE4] text-[#090909] border-[#F2ECE4] hover:bg-[#E8C5C8]'
-                    }`}
-                  >
-                    {tapePlaying ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-                    <span>{tapePlaying ? 'STOP' : 'PLAY'}</span>
-                  </button>
                 </div>
               </div>
             </div>
@@ -775,9 +574,9 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
                 onClick={() =>
                   setFlippedCards((prev) => ({ ...prev, [m.num]: !prev[m.num] }))
                 }
-                className={`${m.bg} ${m.text} ${m.tilt} hover:rotate-0 border-[2.5px] border-[#090909] p-6 shadow-[6px_6px_0px_#090909] hover:shadow-[9px_9px_0px_#090909] hover:-translate-y-1 transition-all duration-200 cursor-pointer relative flex flex-col justify-between min-h-[270px]`}
+                className={`${m.bg} ${m.text} ${m.tilt} hover:rotate-0 border-[2.5px] border-[#090909] p-6 shadow-[6px_6px_0px_#090909] hover:shadow-[9px_9px_0px_#090909] hover:-translate-y-1 transition-all duration-200 cursor-pointer relative flex flex-col justify-between min-h-[245px]`}
               >
-                {/* Faux Translucent Zine Masking Tape (Dusty Rose / Silver — NO yellow!) */}
+                {/* Faux Translucent Zine Masking Tape (Dusty Rose / Silver, NO yellow) */}
                 <span
                   className={`pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 w-16 h-5 ${m.tape} border border-[#090909]/25 -rotate-2`}
                 />
@@ -792,7 +591,7 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
                         <Icon className={`w-7 h-7 ${m.accent}`} />
                       </div>
 
-                      <h3 className="font-arthouse italic text-3xl sm:text-[34px] uppercase tracking-wide leading-none pt-1">
+                      <h3 className="font-arthouse text-3xl sm:text-[34px] uppercase tracking-wide leading-none pt-1">
                         {m.title}
                       </h3>
 
@@ -801,10 +600,7 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
                       </p>
                     </div>
 
-                    <div className="pt-4 mt-4 border-t border-current/20 flex items-center justify-between gap-2">
-                      <span className={`font-scribble text-lg font-bold leading-tight ${m.accent}`}>
-                        {m.scribble}
-                      </span>
+                    <div className="pt-4 mt-4 border-t border-current/20 flex items-center justify-end">
                       <span className="font-pixel text-sm opacity-60 shrink-0">FLIP &rarr;</span>
                     </div>
                   </>
