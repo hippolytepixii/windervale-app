@@ -1,178 +1,137 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { InstallAppButton, MobileInstallTopBanner, StandaloneAppPlaque } from '../common/InstallAppModal';
 import {
-  DoodleCamera,
-  DoodleCassette,
-  DoodleClapper,
-  DoodleCoffee,
-  DoodleConnect,
-  DoodleFilmStrip,
-  DoodleLaurel,
-  DoodleLock,
-  DoodleMagnifier,
-  DoodleSpiral,
-} from './Doodles';
-import { RotateCcw, Eraser, Sparkles, ArrowRight } from 'lucide-react';
+  ArtifactCobaltCassette,
+  ArtifactChromeCamera,
+  ArtifactVinylDisc,
+  ArtifactGlassPrism,
+  ArtifactFilmCanister,
+  ArtifactChromeStar,
+} from './FloatingArtifacts';
+import { ArrowRight, ArrowDown, Plus, Minus } from 'lucide-react';
 
 interface SplashProps {
   onComplete: () => void;
 }
 
-interface WallMark {
-  id: number;
-  x: number;
-  y: number;
-  symbol: string;
-  color: string;
-  rotate: number;
-  scale: number;
-}
-
-const ZINE_MOVEMENTS = [
+const MOVEMENTS = [
   {
     num: '01',
-    title: 'FIND PEOPLE',
+    title: 'Find People',
     desc: 'Browse the Human Map. Discover verified practitioners across cinema, sound, visual art, typography, and architecture.',
-    backstage: 'Search by discipline, medium, or city across the global map without an algorithm deciding who you meet.',
-    bg: 'bg-[#FFFDF9]',
-    text: 'text-[#090909]',
-    accent: 'text-[#1D39C4]',
-    tilt: '-rotate-2',
-    tape: 'bg-[#E8C5C8]/85',
-    Icon: DoodleMagnifier,
+    detail: 'Search by discipline, medium, or city across the global map without an algorithm deciding who you meet.',
   },
   {
     num: '02',
-    title: 'MEET',
+    title: 'Meet',
     desc: 'Inspect their Creative Dossier: real background, working philosophy, past works, and active studio availability.',
-    backstage: 'Every monograph shows what they make, what they can offer, and what kind of strange project they are seeking.',
-    bg: 'bg-[#090909]',
-    text: 'text-[#F2ECE4]',
-    accent: 'text-[#E8C5C8]',
-    tilt: 'rotate-1',
-    tape: 'bg-[#D8D3CA]/80',
-    Icon: DoodleCoffee,
+    detail: 'Every monograph shows what they make, what they can offer, and what kind of project they are seeking.',
   },
   {
     num: '03',
-    title: 'CONNECT',
+    title: 'Connect',
     desc: 'Request connection through a direct creative note. Once accepted, an unmediated studio channel opens.',
-    backstage: 'Send an actual letter with your project intent. No cold spam, no read-receipt games.',
-    bg: 'bg-[#E8C5C8]',
-    text: 'text-[#090909]',
-    accent: 'text-[#7A1F2B]',
-    tilt: '-rotate-1',
-    tape: 'bg-[#FFFDF9]/85',
-    Icon: DoodleConnect,
+    detail: 'Send an actual letter with your project intent. No cold spam, no read-receipt games.',
   },
   {
     num: '04',
-    title: 'MAKE',
+    title: 'Make',
     desc: 'Instantiate a project inside your Workspace: independent film, album, publication, monograph, or exhibition.',
-    backstage: 'Spin up a PIN-lockable private creative room built around the work itself, not chat noise.',
-    bg: 'bg-[#1D39C4]',
-    text: 'text-[#F2ECE4]',
-    accent: 'text-[#E8C5C8]',
-    tilt: 'rotate-2',
-    tape: 'bg-[#E8C5C8]/90',
-    Icon: DoodleClapper,
+    detail: 'Spin up a PIN-lockable private creative room built around the work itself, not chat noise.',
   },
   {
     num: '05',
-    title: 'BUILD',
+    title: 'Build',
     desc: 'A dedicated production atelier. Maintain call sheets, scripts, track lists, production milestones, and crew rosters.',
-    backstage: 'Twelve dedicated studio modules plus a freeform custom atelier for rough cuts, stems, and notes.',
-    bg: 'bg-[#7A1F2B]',
-    text: 'text-[#F2ECE4]',
-    accent: 'text-[#E8C5C8]',
-    tilt: '-rotate-2',
-    tape: 'bg-[#D8D3CA]/85',
-    Icon: DoodleFilmStrip,
+    detail: 'Twelve dedicated studio modules plus a freeform custom atelier for rough cuts, stems, and notes.',
   },
   {
     num: '06',
-    title: 'PROTECT',
+    title: 'Protect',
     desc: 'Structure clear rights, split sheets, and deal terms. Safeguard intellectual property before the work leaves the studio.',
-    backstage: 'Generate immutable SHA-256 time-stamped IP Slip Sheets and structured ownership ledgers.',
-    bg: 'bg-[#FFFDF9]',
-    text: 'text-[#090909]',
-    accent: 'text-[#7A1F2B]',
-    tilt: 'rotate-1',
-    tape: 'bg-[#1D39C4]/25',
-    Icon: DoodleLock,
+    detail: 'Generate immutable SHA-256 time-stamped IP Slip Sheets and structured ownership ledgers.',
   },
   {
     num: '07',
-    title: 'REMEMBER',
+    title: 'Remember',
     desc: 'Preserve key creative decisions, milestones, and production notes in a permanent, immutable archive.',
-    backstage: 'Keep a permanent production memory so months later you still know why scene 04 got recut.',
-    bg: 'bg-[#090909]',
-    text: 'text-[#F2ECE4]',
-    accent: 'text-[#E8C5C8]',
-    tilt: '-rotate-1',
-    tape: 'bg-[#E8C5C8]/85',
-    Icon: DoodleCassette,
+    detail: 'Keep a permanent production memory so months later you still know why scene 04 got recut.',
   },
   {
     num: '08',
-    title: 'COMPLETE',
+    title: 'Complete',
     desc: 'Archive the finished piece. Generate cinema-grade credits, verified rights registry, and final master documentation.',
-    backstage: 'Walk away with verified contributor credits, distribution records, and a permanent dossier.',
-    bg: 'bg-[#E8C5C8]',
-    text: 'text-[#090909]',
-    accent: 'text-[#1D39C4]',
-    tilt: 'rotate-2',
-    tape: 'bg-[#FFFDF9]/85',
-    Icon: DoodleLaurel,
+    detail: 'Walk away with verified contributor credits, distribution records, and a permanent dossier.',
   },
 ];
 
-const EARLY_WEB_STICKERS = [
-  { label: 'ANTI-SLOP CLUB', bg: 'bg-[#090909] text-[#F2ECE4]', note: 'Zero AI-generated feeds, zero algorithmic outrage, zero filler.' },
-  { label: 'HUMAN EYES ONLY', bg: 'bg-[#1D39C4] text-[#F2ECE4]', note: 'Every single practitioner application is read by a real human.' },
-  { label: '16MM BRAIN', bg: 'bg-[#7A1F2B] text-[#F2ECE4]', note: 'Designed like a weird indie cinema lobby and risograph press.' },
-  { label: 'NO FOLLOWER COUNTS', bg: 'bg-[#E8C5C8] text-[#090909]', note: 'Your craft speaks. Popularity scores do not exist here.' },
-  { label: 'SHA-256 IP', bg: 'bg-[#FFFDF9] text-[#090909]', note: 'Time-stamped cryptographic slip sheets built directly into your studio.' },
-];
+interface DraggableArtifactProps {
+  id: string;
+  label: string;
+  className: string;
+  floatClass: string;
+  initialRotate: number;
+  offset: { x: number; y: number };
+  onStartDrag: (id: string, e: React.PointerEvent) => void;
+  children: React.ReactNode;
+}
 
-const MARK_SYMBOLS = ['★', '✦', '✶', '◎', '※', '♡', '✺', '⚡'];
-const MARK_COLORS = ['#1D39C4', '#7A1F2B', '#090909'];
+const DraggableArtifact: React.FC<DraggableArtifactProps> = ({
+  id,
+  label,
+  className,
+  floatClass,
+  initialRotate,
+  offset,
+  onStartDrag,
+  children,
+}) => (
+  <div
+    onPointerDown={(e) => onStartDrag(id, e)}
+    style={{
+      transform: `translate(${offset.x}px, ${offset.y}px) rotate(${initialRotate}deg)`,
+      touchAction: 'none',
+    }}
+    className={`group cursor-grab active:cursor-grabbing select-none transition-transform duration-300 ease-out hover:scale-105 ${className}`}
+    title={`${label} (drag to move)`}
+  >
+    <div className={floatClass}>
+      {children}
+    </div>
+    <span className="pointer-events-none block text-center mt-1 text-[10px] font-mono uppercase tracking-[0.2em] text-[#E8C5C8]/0 group-hover:text-[#E8C5C8]/75 transition-colors duration-200">
+      {label}
+    </span>
+  </div>
+);
 
 export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
   const [isExiting, setIsExiting] = useState(false);
-  const [flippedCards, setFlippedCards] = useState<Record<string, boolean>>({});
-  const [wallMarks, setWallMarks] = useState<WallMark[]>([]);
-  const [wallDrawOn, setWallDrawOn] = useState(true);
-  const [visitorCount, setVisitorCount] = useState(4819);
-  const [stickerNote, setStickerNote] = useState<string | null>(null);
-  const [invertedMood, setInvertedMood] = useState(true);
-
-  // Draggable 1998 desktop window
-  const [winPos, setWinPos] = useState({ x: 0, y: 0 });
-  const draggingWin = useRef<{
+  const [expandedNum, setExpandedNum] = useState<string | null>(null);
+  const [offsets, setOffsets] = useState<Record<string, { x: number; y: number }>>({});
+  const dragRef = useRef<{
+    id: string;
     startX: number;
     startY: number;
     origX: number;
     origY: number;
   } | null>(null);
 
-  const heroStageRef = useRef<HTMLElement>(null);
-
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
-      // Handle dragging window
-      if (draggingWin.current) {
-        const { startX, startY, origX, origY } = draggingWin.current;
-        const dx = e.clientX - startX;
-        const dy = e.clientY - startY;
-        setWinPos({
-          x: Math.max(-220, Math.min(220, origX + dx)),
-          y: Math.max(-140, Math.min(180, origY + dy)),
-        });
-      }
+      if (!dragRef.current) return;
+      const { id, startX, startY, origX, origY } = dragRef.current;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      setOffsets((prev) => ({
+        ...prev,
+        [id]: {
+          x: Math.max(-260, Math.min(260, origX + dx)),
+          y: Math.max(-220, Math.min(220, origY + dy)),
+        },
+      }));
     };
     const onUp = () => {
-      draggingWin.current = null;
+      dragRef.current = null;
     };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
@@ -182,6 +141,18 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
     };
   }, []);
 
+  const handleStartDrag = (id: string, e: React.PointerEvent) => {
+    e.stopPropagation();
+    const cur = offsets[id] || { x: 0, y: 0 };
+    dragRef.current = {
+      id,
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: cur.x,
+      origY: cur.y,
+    };
+  };
+
   const handleEnter = () => {
     setIsExiting(true);
     setTimeout(() => {
@@ -189,521 +160,306 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
     }, 260);
   };
 
-  const scrollToZine = () => {
+  const scrollToMovements = () => {
     const el = document.getElementById('how-windervale-works');
     if (el) el.scrollIntoView({ behavior: 'smooth' });
   };
 
-  const startDrag = (e: React.PointerEvent) => {
-    e.stopPropagation();
-    draggingWin.current = {
-      startX: e.clientX,
-      startY: e.clientY,
-      origX: winPos.x,
-      origY: winPos.y,
-    };
-  };
-
-  const handleStageClick = (e: React.MouseEvent<HTMLElement>) => {
-    if (!wallDrawOn || !heroStageRef.current) return;
-    // Only drop a sticker if clicking empty canvas (not a button/window)
-    const target = e.target as HTMLElement;
-    if (target.closest('button, a, [data-window="true"]')) return;
-    const rect = heroStageRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    setWallMarks((prev) => [
-      ...prev.slice(-28),
-      {
-        id: Date.now() + Math.random(),
-        x,
-        y,
-        symbol: MARK_SYMBOLS[Math.floor(Math.random() * MARK_SYMBOLS.length)],
-        color: MARK_COLORS[Math.floor(Math.random() * MARK_COLORS.length)],
-        rotate: Math.floor(Math.random() * 50) - 25,
-        scale: 0.9 + Math.random() * 0.7,
-      },
-    ]);
-  };
-
-  const resetDesk = () => {
-    setWinPos({ x: 0, y: 0 });
-    setWallMarks([]);
-  };
-
   return (
     <div
-      className={`min-h-screen w-full select-none overflow-x-hidden relative flex flex-col transition-all duration-300 ${
-        invertedMood ? 'riso-paper-negative text-[#F2ECE4]' : 'riso-paper text-[#090909]'
-      } ${isExiting ? 'animate-page-turn' : ''}`}
+      className={`min-h-screen w-full wv-obsidian-canvas text-[#F2ECE4] overflow-x-hidden relative flex flex-col selection:bg-[#E8C5C8] selection:text-[#08080A] ${
+        isExiting ? 'animate-page-turn' : ''
+      }`}
     >
       {/* Mobile Top Install Announcement */}
       <MobileInstallTopBanner />
 
       {/* ====================================================================
-          WEIRD 1998 OS MENU BAR (ZERO GENERIC SAAS NAV!)
+          ULTRA-CLEAN FLOATING HEADER (ZERO CLUTTER)
           ==================================================================== */}
-      <header
-        className={`w-full sticky top-0 z-50 border-b-[2px] px-3 sm:px-6 h-11 flex items-center justify-between gap-2 ${
-          invertedMood
-            ? 'bg-[#060608] text-[#F2ECE4] border-[#F2ECE4]/30'
-            : 'bg-[#FFFDF9] text-[#090909] border-[#090909]'
-        }`}
-      >
-        <div className="flex items-center gap-3 sm:gap-5 min-w-0">
-          <span className="font-brand text-2xl sm:text-3xl leading-none lowercase tracking-normal">
-            windervale
-          </span>
-          <span className="hidden md:inline font-pixel text-lg tracking-wider bg-[#1D39C4] text-[#F2ECE4] px-2 leading-none py-0.5">
-            NET.ART // OS v1.98
-          </span>
-          <button
-            type="button"
-            onClick={() => setWallDrawOn((v) => !v)}
-            className={`hidden sm:inline-flex items-center gap-1 font-pixel text-base px-2 py-0.5 border border-current cursor-pointer ${
-              wallDrawOn ? 'bg-[#E8C5C8] text-[#090909]' : 'opacity-60'
-            }`}
-            title="Click empty paper anywhere in the hero to stamp ink marks"
-          >
-            <Sparkles className="w-3 h-3" />
-            <span>WALL STAMPS: {wallDrawOn ? 'ON' : 'OFF'}</span>
-          </button>
-          {wallMarks.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setWallMarks([])}
-              className="hidden sm:inline-flex items-center gap-1 font-pixel text-base px-2 py-0.5 border border-current hover:bg-[#7A1F2B] hover:text-white cursor-pointer"
-            >
-              <Eraser className="w-3 h-3" />
-              <span>CLEAR ({wallMarks.length})</span>
-            </button>
-          )}
-        </div>
+      <header className="w-full sticky top-0 z-50 px-5 sm:px-10 py-5 flex items-center justify-between gap-4 bg-gradient-to-b from-[#08080A]/95 via-[#08080A]/70 to-transparent backdrop-blur-[2px]">
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          className="font-brand text-3xl sm:text-[34px] leading-none lowercase tracking-normal text-[#F2ECE4] hover:text-[#E8C5C8] transition-colors cursor-pointer"
+        >
+          windervale
+        </button>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setInvertedMood((v) => !v)}
-            className="font-pixel text-base px-2.5 py-0.5 border border-current hover:bg-[#7A1F2B] hover:text-white cursor-pointer transition-colors"
-            title="Flip background tone"
-          >
-            {invertedMood ? 'PAPER' : 'BLACK'}
-          </button>
-
-          <button
-            type="button"
-            onClick={resetDesk}
-            className="hidden lg:inline-flex items-center gap-1 font-pixel text-base px-2 py-0.5 border border-current hover:bg-[#1D39C4] hover:text-white cursor-pointer"
-            title="Reset dragged window"
-          >
-            <RotateCcw className="w-3 h-3" />
-            <span>RESET</span>
-          </button>
-
-          <InstallAppButton variant="masthead" />
-
+        <div className="flex items-center gap-3 shrink-0">
+          <div className="hidden sm:block">
+            <InstallAppButton variant="minimal" />
+          </div>
           <button
             type="button"
             onClick={handleEnter}
-            className="font-pixel text-lg px-3.5 py-0.5 bg-[#7A1F2B] hover:bg-[#1D39C4] text-[#F2ECE4] border border-[#090909] cursor-pointer transition-colors tracking-wider"
+            className="group inline-flex items-center gap-2 rounded-full bg-[#F2ECE4] hover:bg-[#E8C5C8] text-[#08080A] px-5 py-2.5 text-xs font-sans font-medium tracking-wide transition-all cursor-pointer"
           >
-            ENTER &rarr;
+            <span>Enter Windervale</span>
+            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
           </button>
         </div>
       </header>
 
       {/* ====================================================================
-          HERO: WEIRD INTERACTIVE RISOGRAPH ZINE DESKTOP (CLICK PAPER TO STAMP!)
+          HERO: CLEAN EDITORIAL CENTERPIECE + FLOATING TACTILE STUDIO OBJECTS
           ==================================================================== */}
-      <section
-        ref={heroStageRef}
-        onClick={handleStageClick}
-        className="relative w-full min-h-[78vh] px-4 sm:px-8 lg:px-12 pt-8 pb-16 overflow-hidden cursor-crosshair"
-      >
-        {/* User-stamped Risograph Ink Marks on the Wall */}
-        {wallMarks.map((m) => (
-          <span
-            key={m.id}
-            className="pointer-events-none absolute z-0 font-shrikhand select-none"
-            style={{
-              left: m.x,
-              top: m.y,
-              color: invertedMood
-                ? m.color === '#090909'
-                  ? '#F2ECE4'
-                  : m.color === '#7A1F2B'
-                  ? '#E8C5C8'
-                  : '#9BA8FF'
-                : m.color,
-              transform: `translate(-50%, -50%) rotate(${m.rotate}deg) scale(${m.scale})`,
-              fontSize: '28px',
-            }}
-          >
-            {m.symbol}
-          </span>
-        ))}
+      <section className="relative w-full min-h-[86vh] flex flex-col items-center justify-center px-6 sm:px-10 pt-8 pb-24">
+        {/* FLOATING STUDIO ARTIFACTS (DESKTOP OUTER MARGINS — AIRY, NEVER OVERCROWDED) */}
+        {/* Left Top: Translucent Cobalt Cassette */}
+        <DraggableArtifact
+          id="cassette"
+          label="cobalt tape"
+          initialRotate={-11}
+          offset={offsets.cassette || { x: 0, y: 0 }}
+          onStartDrag={handleStartDrag}
+          floatClass="animate-wv-float"
+          className="hidden lg:block absolute left-[5%] xl:left-[8%] top-[14%] z-20"
+        >
+          <ArtifactCobaltCassette className="w-40 xl:w-44 h-auto" />
+        </DraggableArtifact>
 
-        {/* Background Oversized Hand-Drawn Ink Spiral & Camera */}
-        <DoodleSpiral
-          className={`pointer-events-none absolute top-10 right-6 w-28 h-28 opacity-15 hidden lg:block ${
-            invertedMood ? 'text-[#E8C5C8]' : 'text-[#1D39C4]'
-          }`}
-        />
-        <DoodleCamera
-          className={`pointer-events-none absolute bottom-12 left-8 w-24 h-20 opacity-15 hidden lg:block -rotate-12 ${
-            invertedMood ? 'text-[#E8C5C8]' : 'text-[#7A1F2B]'
-          }`}
-        />
+        {/* Left Bottom: Brushed-Chrome & Matte-Black 16mm Camera */}
+        <DraggableArtifact
+          id="camera"
+          label="16mm camera"
+          initialRotate={8}
+          offset={offsets.camera || { x: 0, y: 0 }}
+          onStartDrag={handleStartDrag}
+          floatClass="animate-wv-drift-alt"
+          className="hidden lg:block absolute left-[7%] xl:left-[11%] bottom-[13%] z-20"
+        >
+          <ArtifactChromeCamera className="w-40 xl:w-44 h-auto" />
+        </DraggableArtifact>
 
-        <div className="max-w-7xl mx-auto relative z-10 space-y-10">
-          {/* COLLAGED EXPRESSIVE MASTHEAD + SPINNING PORTAL COIN */}
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-            <div className="space-y-3 relative">
-              <div className="inline-flex flex-wrap items-center gap-2.5">
-                <span
-                  className={`font-pixel text-lg px-2.5 py-0.5 tracking-wider -rotate-1 inline-block ${
-                    invertedMood ? 'bg-[#E8C5C8] text-[#090909]' : 'bg-[#090909] text-[#F2ECE4]'
-                  }`}
-                >
-                  ISSUE #01 :: FOUNDING COHORT OPEN
-                </span>
-                <span
-                  className={`font-scribble text-xl sm:text-2xl font-bold ${
-                    invertedMood ? 'text-[#E8C5C8]' : 'text-[#7A1F2B]'
-                  }`}
-                >
-                  (psst: click empty space to stamp it, or drag the window below!)
-                </span>
-              </div>
+        {/* Subtle Floating Chrome Star Left-Mid */}
+        <DraggableArtifact
+          id="star-left"
+          label="studio charm"
+          initialRotate={-8}
+          offset={offsets['star-left'] || { x: 0, y: 0 }}
+          onStartDrag={handleStartDrag}
+          floatClass="animate-wv-float-slow"
+          className="hidden xl:block absolute left-[20%] top-[44%] z-10 opacity-90"
+        >
+          <ArtifactChromeStar className="w-10 h-10" />
+        </DraggableArtifact>
 
-              <h1
-                className={`font-brand text-[clamp(4.8rem,15vw,11.5rem)] leading-[0.82] lowercase tracking-normal relative z-10 ${
-                  invertedMood ? 'text-[#F2ECE4]' : 'text-[#090909]'
-                }`}
-              >
-                windervale
-              </h1>
-            </div>
+        {/* Right Top: Iridescent Oxblood & Chrome 7" Vinyl Disc */}
+        <DraggableArtifact
+          id="vinyl"
+          label='7" master'
+          initialRotate={12}
+          offset={offsets.vinyl || { x: 0, y: 0 }}
+          onStartDrag={handleStartDrag}
+          floatClass="animate-wv-float-slow"
+          className="hidden lg:block absolute right-[6%] xl:right-[9%] top-[12%] z-20"
+        >
+          <ArtifactVinylDisc className="w-36 xl:w-40 h-auto" />
+        </DraggableArtifact>
 
-            {/* SPINNING PORTAL COIN */}
-            <div className="flex items-center gap-5 shrink-0 self-start lg:self-end">
-              <button
-                type="button"
-                onClick={handleEnter}
-                className={`relative w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-[#1D39C4] hover:bg-[#7A1F2B] text-[#F2ECE4] border-[2.5px] flex items-center justify-center cursor-pointer transition-colors group shrink-0 ${
-                  invertedMood
-                    ? 'border-[#F2ECE4] shadow-[5px_5px_0px_#E8C5C8]'
-                    : 'border-[#090909] shadow-[5px_5px_0px_#090909]'
-                }`}
-                title="Enter Windervale"
-              >
-                <svg viewBox="0 0 100 100" className="w-full h-full animate-wv-spin absolute inset-0 p-1">
-                  <defs>
-                    <path
-                      id="wvCirclePath"
-                      d="M 50, 50 m -36, 0 a 36,36 0 1,1 72,0 a 36,36 0 1,1 -72,0"
-                    />
-                  </defs>
-                  <text fill="currentColor" fontSize="9.2" fontFamily="monospace" fontWeight="bold" letterSpacing="2.4">
-                    <textPath href="#wvCirclePath">
-                      ENTER STUDIO · WINDERVALE ·
-                    </textPath>
-                  </text>
-                </svg>
-                <span className="font-shrikhand text-sm sm:text-base tracking-wide group-hover:scale-110 transition-transform">
-                  GO!
-                </span>
-              </button>
-            </div>
+        {/* Right Mid-Bottom: Cut Crystal Optical Glass Prism */}
+        <DraggableArtifact
+          id="prism"
+          label="optical prism"
+          initialRotate={-9}
+          offset={offsets.prism || { x: 0, y: 0 }}
+          onStartDrag={handleStartDrag}
+          floatClass="animate-wv-float"
+          className="hidden lg:block absolute right-[7%] xl:right-[11%] bottom-[14%] z-20"
+        >
+          <ArtifactGlassPrism className="w-36 xl:w-40 h-auto" />
+        </DraggableArtifact>
+
+        {/* Subtle Floating Chrome Star Right-Mid */}
+        <DraggableArtifact
+          id="star-right"
+          label="prism spark"
+          initialRotate={14}
+          offset={offsets['star-right'] || { x: 0, y: 0 }}
+          onStartDrag={handleStartDrag}
+          floatClass="animate-wv-drift-alt"
+          className="hidden xl:block absolute right-[21%] top-[46%] z-10 opacity-90"
+        >
+          <ArtifactChromeStar className="w-9 h-9" />
+        </DraggableArtifact>
+
+        {/* Mobile-only Clean Floating Trio above Wordmark */}
+        <div className="flex lg:hidden items-center justify-center gap-5 mb-8">
+          <div className="animate-wv-float -rotate-12">
+            <ArtifactCobaltCassette className="w-24 h-auto" />
+          </div>
+          <div className="animate-wv-drift-alt rotate-6">
+            <ArtifactChromeCamera className="w-24 h-auto" />
+          </div>
+          <div className="animate-wv-float-slow rotate-12">
+            <ArtifactVinylDisc className="w-20 h-auto" />
+          </div>
+        </div>
+
+        {/* CENTERED CLEAN EDITORIAL COLUMN */}
+        <div className="max-w-xl mx-auto text-center relative z-10 space-y-8">
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.03] px-3.5 py-1 text-[11px] font-mono uppercase tracking-[0.2em] text-[#E8C5C8]/90">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#1D39C4]" />
+            <span>Founding Cohort 2026</span>
           </div>
 
-          {/* ====================================================================
-              DRAGGABLE 1998-MAC / UNDERGROUND-ZINE PORTAL WINDOW
-              ==================================================================== */}
-          <div className="pt-2 max-w-3xl">
-            {/* WINDERVALE.EXE (Main Portal Window) */}
-            <div
-              data-window="true"
-              style={{
-                transform: `translate(${winPos.x}px, ${winPos.y}px)`,
-                zIndex: 20,
-              }}
-              className={`bg-[#FFFDF9] text-[#090909] border-[2.5px] relative ${
-                invertedMood
-                  ? 'border-[#F2ECE4] shadow-[7px_7px_0px_#1D39C4]'
-                  : 'border-[#090909] shadow-[7px_7px_0px_#090909]'
-              }`}
+          <h1 className="font-brand text-[clamp(4.6rem,13vw,9.2rem)] leading-[0.84] lowercase tracking-normal text-[#F2ECE4]">
+            windervale
+          </h1>
+
+          <p className="font-serif text-lg sm:text-[21px] leading-[1.68] text-[#F2ECE4]/75 font-normal max-w-lg mx-auto">
+            No algorithmic scoring. No vanity metrics. No corporate feed. Just filmmakers, musicians, writers, photographers, and designers building master works together in unmediated studio spaces.
+          </p>
+
+          <div className="pt-2 flex flex-wrap items-center justify-center gap-3.5">
+            <button
+              type="button"
+              onClick={handleEnter}
+              className="group inline-flex items-center gap-2.5 rounded-full bg-[#F2ECE4] hover:bg-[#E8C5C8] text-[#08080A] px-7 py-3.5 text-sm font-sans font-medium tracking-wide transition-all cursor-pointer"
             >
-              {/* Classic 1997 Striped Mac Titlebar (Drag Handle!) */}
-              <div
-                onPointerDown={startDrag}
-                style={{ touchAction: 'none' }}
-                className="mac98-titlebar border-b-[2px] border-[#090909] px-2.5 py-1.5 flex items-center justify-between cursor-grab active:cursor-grabbing bg-[#F2ECE4]"
-              >
-                <span className="w-3.5 h-3.5 bg-[#FFFDF9] border-[1.5px] border-[#090909] inline-block" />
-                <span className="bg-[#FFFDF9] px-2.5 font-pixel text-base tracking-widest uppercase border border-[#090909]">
-                  WINDERVALE.EXE
-                </span>
-                <span className="bg-[#1D39C4] text-white px-1.5 font-pixel text-xs">
-                  DRAG
-                </span>
-              </div>
+              <span>Enter Windervale</span>
+              <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+            </button>
 
-              <div className="p-6 sm:p-8 space-y-5">
-                <p className="font-fun text-lg sm:text-xl leading-relaxed text-[#090909]">
-                  No algorithmic scoring. No vanity metrics. No corporate feed. Just filmmakers, musicians, writers, photographers, and designers building master works together in unmediated studio spaces.
-                </p>
-
-                <div className="flex flex-wrap gap-2 font-pixel text-base">
-                  <span className="px-2 py-0.5 bg-[#E8C5C8] border border-[#090909]">HUMAN MAP</span>
-                  <span className="px-2 py-0.5 bg-[#F2ECE4] border border-[#090909]">12 STUDIO MODULES</span>
-                  <span className="px-2 py-0.5 bg-[#1D39C4] text-white border border-[#090909]">SHA-256 SLIP SHEETS</span>
-                  <span className="px-2 py-0.5 bg-[#7A1F2B] text-white border border-[#090909]">RIGHTS &amp; SPLITS</span>
-                </div>
-
-                <div className="pt-2 flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={handleEnter}
-                    className="group inline-flex items-center gap-2.5 px-6 py-3 bg-[#090909] hover:bg-[#7A1F2B] text-[#F2ECE4] border-[2px] border-[#090909] font-shrikhand text-lg tracking-wide shadow-[4px_4px_0px_#1D39C4] hover:shadow-[2px_2px_0px_#090909] hover:translate-x-0.5 hover:translate-y-0.5 transition-all cursor-pointer"
-                  >
-                    <span>enter windervale</span>
-                    <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={scrollToZine}
-                    className="px-4 py-3 bg-[#F2ECE4] hover:bg-[#E8C5C8] text-[#090909] border-[2px] border-[#090909] font-pixel text-lg uppercase tracking-wider cursor-pointer transition-colors"
-                  >
-                    OPEN ZINE &darr;
-                  </button>
-
-                  <InstallAppButton variant="hero" />
-                </div>
-              </div>
-            </div>
+            <button
+              type="button"
+              onClick={scrollToMovements}
+              className="inline-flex items-center gap-2 rounded-full border border-white/15 hover:border-white/40 text-[#F2ECE4]/80 hover:text-[#F2ECE4] px-6 py-3.5 text-sm font-sans font-normal transition-all cursor-pointer"
+            >
+              <span>How it works</span>
+              <ArrowDown className="w-3.5 h-3.5 opacity-70" />
+            </button>
           </div>
         </div>
       </section>
 
       {/* ====================================================================
-          WEIRD DIAGONAL RISOGRAPH TICKER RIBBON
-          ==================================================================== */}
-      <div className="w-full bg-[#1D39C4] text-[#F2ECE4] border-y-[2.5px] border-[#090909] py-2.5 overflow-hidden relative z-10">
-        <div className="animate-wv-marquee font-pixel text-xl sm:text-2xl tracking-[0.18em] uppercase whitespace-nowrap">
-          <span className="pr-8">
-            ★ FIND PEOPLE ★ MEET ★ CONNECT ★ MAKE ★ BUILD ★ PROTECT ★ REMEMBER ★ COMPLETE ★ ZERO ALGORITHMS ★ ZERO SLOP ★ HUMAN MAP ★
-          </span>
-          <span className="pr-8">
-            ★ FIND PEOPLE ★ MEET ★ CONNECT ★ MAKE ★ BUILD ★ PROTECT ★ REMEMBER ★ COMPLETE ★ ZERO ALGORITHMS ★ ZERO SLOP ★ HUMAN MAP ★
-          </span>
-        </div>
-      </div>
-
-      {/* ====================================================================
-          SECTION 2: PHOTOCOPIED UNDERGROUND ZINE FOLD-OUT (THE 8 MOVEMENTS)
+          SECTION 2: CLEAN EDITORIAL INDEX — THE 8 MOVEMENTS
           ==================================================================== */}
       <section
         id="how-windervale-works"
-        className="w-full max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 py-16 sm:py-20 space-y-12 relative z-10 scroll-mt-12"
+        className="relative w-full max-w-5xl mx-auto px-6 sm:px-10 py-24 sm:py-28 scroll-mt-12"
       >
-        {/* Asymmetric Zine Spread Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b-[2.5px] border-current pb-6">
-          <div className="space-y-1">
-            <span
-              className={`font-pixel text-xl tracking-widest uppercase block ${
-                invertedMood ? 'text-[#E8C5C8]' : 'text-[#7A1F2B]'
-              }`}
-            >
-              FOLD-OUT ZINE // CLICK ANY CUTOUT TO FLIP IT OVER
-            </span>
-            <h2 className="font-shrikhand text-4xl sm:text-5xl lg:text-6xl leading-none">
-              the 8 movements
-            </h2>
-          </div>
-          <p
-            className={`font-scribble text-2xl sm:text-3xl max-w-sm leading-tight ${
-              invertedMood ? 'text-[#9BA8FF]' : 'text-[#1D39C4]'
-            }`}
-          >
-            how a stray idea turns into a finished, protected work.
+        {/* Quiet Floating 35mm Film Canister on Outer Right Margin */}
+        <DraggableArtifact
+          id="canister"
+          label="35mm roll"
+          initialRotate={14}
+          offset={offsets.canister || { x: 0, y: 0 }}
+          onStartDrag={handleStartDrag}
+          floatClass="animate-wv-float-slow"
+          className="hidden xl:block absolute -right-14 top-16 z-20"
+        >
+          <ArtifactFilmCanister className="w-32 h-auto" />
+        </DraggableArtifact>
+
+        {/* Quiet Floating Chrome Star on Outer Left Margin */}
+        <DraggableArtifact
+          id="star-lower"
+          label="archive mark"
+          initialRotate={-12}
+          offset={offsets['star-lower'] || { x: 0, y: 0 }}
+          onStartDrag={handleStartDrag}
+          floatClass="animate-wv-float"
+          className="hidden xl:block absolute -left-12 bottom-28 z-20 opacity-85"
+        >
+          <ArtifactChromeStar className="w-11 h-11" />
+        </DraggableArtifact>
+
+        {/* Clean Section Intro */}
+        <div className="max-w-xl space-y-3 pb-14">
+          <p className="text-[11px] font-mono uppercase tracking-[0.22em] text-[#E8C5C8]/80">
+            01 TO 08 / THE STUDIO LIFECYCLE
           </p>
+          <h2 className="font-serif text-3xl sm:text-4xl leading-[1.2] text-[#F2ECE4] font-normal">
+            How a stray idea becomes a finished, protected work.
+          </h2>
         </div>
 
-        {/* Staggered Tilted Risograph Cutouts Taped to the Page */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 pt-2">
-          {ZINE_MOVEMENTS.map((m) => {
-            const isFlipped = Boolean(flippedCards[m.num]);
-            const Icon = m.Icon;
+        {/* Airy, Unboxed 2-Column Editorial List (Zero Heavy Borders, Zero Italics) */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-16 gap-y-2">
+          {MOVEMENTS.map((m) => {
+            const isOpen = expandedNum === m.num;
             return (
               <div
                 key={m.num}
-                onClick={() =>
-                  setFlippedCards((prev) => ({ ...prev, [m.num]: !prev[m.num] }))
-                }
-                className={`${m.bg} ${m.text} ${m.tilt} hover:rotate-0 border-[2.5px] ${
-                  invertedMood
-                    ? 'border-[#F2ECE4]/55 shadow-[6px_6px_0px_rgba(232,197,200,0.28)] hover:shadow-[9px_9px_0px_rgba(232,197,200,0.45)]'
-                    : 'border-[#090909] shadow-[6px_6px_0px_#090909] hover:shadow-[9px_9px_0px_#090909]'
-                } p-6 hover:-translate-y-1 transition-all duration-200 cursor-pointer relative flex flex-col justify-between min-h-[245px]`}
+                onClick={() => setExpandedNum(isOpen ? null : m.num)}
+                className="group border-t border-white/10 py-7 cursor-pointer transition-colors hover:border-white/25"
               >
-                {/* Faux Translucent Zine Masking Tape (Dusty Rose / Silver, NO yellow) */}
-                <span
-                  className={`pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 w-16 h-5 ${m.tape} border border-[#090909]/25 -rotate-2`}
-                />
-
-                {!isFlipped ? (
-                  <>
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="font-shrikhand text-4xl leading-none">
-                          {m.num}
-                        </span>
-                        <Icon className={`w-7 h-7 ${m.accent}`} />
-                      </div>
-
-                      <h3 className="font-arthouse text-3xl sm:text-[34px] uppercase tracking-wide leading-none pt-1">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="space-y-2.5">
+                    <div className="flex items-baseline gap-3">
+                      <span className="font-mono text-xs tracking-widest text-[#E8C5C8]/70">
+                        {m.num}
+                      </span>
+                      <h3 className="font-serif text-xl sm:text-2xl text-[#F2ECE4] font-normal tracking-tight group-hover:text-[#E8C5C8] transition-colors">
                         {m.title}
                       </h3>
-
-                      <p className="font-fun text-sm leading-relaxed opacity-90">
-                        {m.desc}
+                    </div>
+                    <p className="font-sans text-sm leading-[1.7] text-[#F2ECE4]/60 pl-7">
+                      {m.desc}
+                    </p>
+                    {isOpen && (
+                      <p className="font-sans text-sm leading-[1.7] text-[#E8C5C8]/90 pl-7 pt-2 animate-editorial-fade">
+                        {m.detail}
                       </p>
-                    </div>
-
-                    <div className="pt-4 mt-4 border-t border-current/20 flex items-center justify-end">
-                      <span className="font-pixel text-sm opacity-60 shrink-0">FLIP &rarr;</span>
-                    </div>
-                  </>
-                ) : (
-                  <div className="h-full flex flex-col justify-between space-y-4">
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between font-pixel text-base tracking-widest opacity-75">
-                        <span>BACKSTAGE // {m.num}</span>
-                        <span>[CLOSE ×]</span>
-                      </div>
-                      <h4 className="font-shrikhand text-2xl leading-tight">
-                        {m.title}
-                      </h4>
-                      <p className="font-fun text-sm leading-relaxed opacity-95">
-                        {m.backstage}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleEnter();
-                      }}
-                      className="w-full py-2 bg-[#090909] text-[#F2ECE4] border border-current font-pixel text-lg uppercase tracking-wider hover:bg-[#7A1F2B] cursor-pointer"
-                    >
-                      TRY INSIDE WINDERVALE &rarr;
-                    </button>
+                    )}
                   </div>
-                )}
+
+                  <span
+                    className="mt-1.5 w-6 h-6 rounded-full border border-white/15 group-hover:border-[#E8C5C8]/50 flex items-center justify-center text-[#F2ECE4]/50 group-hover:text-[#E8C5C8] transition-colors shrink-0"
+                    aria-label={isOpen ? 'Collapse detail' : 'Expand detail'}
+                  >
+                    {isOpen ? <Minus className="w-3 h-3" /> : <Plus className="w-3 h-3" />}
+                  </span>
+                </div>
               </div>
             );
           })}
         </div>
+      </section>
 
-        {/* ====================================================================
-            GIANT WEIRD COLLAGE DOORWAY CTA
-            ==================================================================== */}
-        <div className="pt-10 max-w-3xl mx-auto">
-          <div
-            className={`bg-[#090909] text-[#F2ECE4] border-[2.5px] shadow-[10px_10px_0px_#7A1F2B] p-7 sm:p-10 relative overflow-hidden ${
-              invertedMood ? 'border-[#F2ECE4]/80' : 'border-[#090909]'
-            }`}
-          >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 relative z-10">
-              <div className="space-y-2">
-                <span className="font-pixel text-xl text-[#E8C5C8] tracking-widest block">
-                  DOORWAY // FOUNDING COHORT 2026
-                </span>
-                <h3 className="font-brand text-5xl sm:text-6xl lowercase leading-none text-[#F2ECE4]">
-                  come inside.
-                </h3>
-                <p className="font-fun italic text-sm sm:text-base text-[#F2ECE4]/80 max-w-md">
-                  Open the Human Map, submit your monograph, and build with people who actually care about craft.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleEnter}
-                className="px-8 py-4 bg-[#E8C5C8] hover:bg-[#1D39C4] text-[#090909] hover:text-[#F2ECE4] border-[2.5px] border-[#F2ECE4] font-shrikhand text-2xl tracking-wide cursor-pointer transition-colors shrink-0 shadow-[4px_4px_0px_#F2ECE4]"
-              >
-                ENTER &rarr;
-              </button>
-            </div>
+      {/* ====================================================================
+          SECTION 3: QUIET CLOSING DOORWAY + APP PLAQUE + MINIMAL FOOTER
+          ==================================================================== */}
+      <section className="w-full max-w-4xl mx-auto px-6 sm:px-10 pt-10 pb-20 space-y-16">
+        <div className="border-t border-white/10 pt-20 pb-8 text-center space-y-6">
+          <p className="text-[11px] font-mono uppercase tracking-[0.22em] text-[#9BA8FF]/80">
+            HUMAN-CURATED / ZERO NOISE
+          </p>
+          <h3 className="font-brand text-6xl sm:text-7xl lowercase leading-none text-[#F2ECE4]">
+            come inside.
+          </h3>
+          <p className="font-serif text-base sm:text-lg text-[#F2ECE4]/65 max-w-md mx-auto leading-relaxed">
+            Open the Human Map, submit your monograph, and build with people who care about craft.
+          </p>
+          <div className="pt-3">
+            <button
+              type="button"
+              onClick={handleEnter}
+              className="group inline-flex items-center gap-2.5 rounded-full bg-[#F2ECE4] hover:bg-[#E8C5C8] text-[#08080A] px-8 py-3.5 text-sm font-sans font-medium tracking-wide transition-all cursor-pointer"
+            >
+              <span>Enter Windervale</span>
+              <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+            </button>
           </div>
         </div>
 
         {/* Dedicated Standalone Mobile Atelier Plaque */}
         <StandaloneAppPlaque />
 
-        {/* ====================================================================
-            1998 VISITOR HIT-COUNTER + EARLY-WEB BADGE WALL + COLOPHON FOOTER
-            ==================================================================== */}
-        <div className="pt-8 space-y-5 text-center">
-          {/* Early-Web Clickable Stickers */}
-          <div className="flex flex-wrap items-center justify-center gap-2.5">
-            {EARLY_WEB_STICKERS.map((s) => (
-              <button
-                key={s.label}
-                type="button"
-                onClick={() => setStickerNote(stickerNote === s.note ? null : s.note)}
-                className={`${s.bg} border-[2px] px-3 py-1 font-pixel text-base tracking-widest uppercase hover:-translate-y-0.5 transition-transform cursor-pointer ${
-                  invertedMood
-                    ? 'border-[#F2ECE4]/60 shadow-[2px_2px_0px_rgba(232,197,200,0.35)]'
-                    : 'border-[#090909] shadow-[2px_2px_0px_#090909]'
-                }`}
-              >
-                {s.label}
-              </button>
-            ))}
-          </div>
-
-          {stickerNote && (
-            <p
-              className={`font-scribble text-2xl font-bold animate-editorial-fade ${
-                invertedMood ? 'text-[#E8C5C8]' : 'text-[#7A1F2B]'
-              }`}
-            >
-              {stickerNote}
-            </p>
-          )}
-
-          {/* Classic 1998 Glowing Pixel Hit Counter */}
-          <div className="pt-2 flex flex-col items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setVisitorCount((c) => c + 1)}
-              className={`inline-flex items-center gap-3 bg-[#090909] text-[#E8C5C8] border-[2px] px-4 py-1.5 font-pixel text-xl tracking-[0.22em] cursor-pointer hover:bg-[#1D39C4] hover:text-white transition-colors ${
-                invertedMood ? 'border-[#F2ECE4]/55' : 'border-[#090909]'
-              }`}
-              title="Classic 1998 web hit counter (click to ring it!)"
-            >
-              <span className="text-xs tracking-widest opacity-70">GUESTBOOK COUNTER</span>
-              <span className="bg-[#1b1b1b] px-2 py-0.5 text-[#F2ECE4] border border-white/20">
-                {String(visitorCount).padStart(6, '0')}
-              </span>
-            </button>
-          </div>
-        </div>
-
-        {/* Colophon Footer */}
-        <footer className="pt-8 mt-6 border-t-[2px] border-current/25 flex flex-col sm:flex-row items-center justify-between gap-3 font-pixel text-lg uppercase tracking-widest text-center sm:text-left opacity-80">
-          <span>WINDERVALE PRESS // HAND-BUILT</span>
+        {/* Quiet Single-Line Footer */}
+        <footer className="pt-8 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-mono uppercase tracking-[0.16em] text-[#F2ECE4]/45">
+          <span>Windervale Studio</span>
           <button
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent('windervale_open_cookies'))}
-            className="hover:text-[#7A1F2B] underline underline-offset-4 cursor-pointer"
+            className="hover:text-[#E8C5C8] transition-colors cursor-pointer"
           >
-            COOKIES &amp; PRIVACY PROTOCOL
+            Cookies &amp; Privacy
           </button>
-          <span>&copy; 2026 WINDERVALE</span>
+          <span>&copy; 2026 Windervale</span>
         </footer>
       </section>
     </div>

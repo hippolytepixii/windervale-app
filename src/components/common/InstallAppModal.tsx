@@ -298,7 +298,7 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({ isOpen, onClos
 
 export const InstallAppButton: React.FC<{
   className?: string;
-  variant?: 'masthead' | 'hero' | 'floating' | 'card';
+  variant?: 'masthead' | 'hero' | 'floating' | 'card' | 'minimal';
 }> = ({ className = '', variant = 'masthead' }) => {
   const [showModal, setShowModal] = useState(false);
   const { isStandalone, isInstalled, canPrompt, promptInstall } = usePwaInstall();
@@ -345,6 +345,23 @@ export const InstallAppButton: React.FC<{
         >
           <Download className="w-4 h-4" />
           <span>INSTALL STANDALONE APP</span>
+        </button>
+        <InstallAppModal isOpen={showModal} onClose={() => setShowModal(false)} />
+      </>
+    );
+  }
+
+  if (variant === 'minimal') {
+    return (
+      <>
+        <button
+          onClick={handleClick}
+          type="button"
+          className={`inline-flex items-center gap-2 rounded-full border border-white/15 hover:border-white/40 bg-white/[0.03] hover:bg-white/[0.08] text-[#F2ECE4]/80 hover:text-[#F2ECE4] px-4 py-2 text-xs font-sans font-normal tracking-wide transition-all cursor-pointer select-none ${className}`}
+          title="Install Standalone App"
+        >
+          <Smartphone className="w-3.5 h-3.5 opacity-80" />
+          <span>Get App</span>
         </button>
         <InstallAppModal isOpen={showModal} onClose={() => setShowModal(false)} />
       </>
