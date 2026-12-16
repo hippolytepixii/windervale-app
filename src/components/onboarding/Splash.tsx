@@ -143,11 +143,9 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
   const [flippedCards, setFlippedCards] = useState<Record<string, boolean>>({});
   const [wallMarks, setWallMarks] = useState<WallMark[]>([]);
   const [wallDrawOn, setWallDrawOn] = useState(true);
-  const [eyeBlinking, setEyeBlinking] = useState(false);
-  const [pupilOffset, setPupilOffset] = useState({ x: 0, y: 0 });
   const [visitorCount, setVisitorCount] = useState(4819);
   const [stickerNote, setStickerNote] = useState<string | null>(null);
-  const [invertedMood, setInvertedMood] = useState(false);
+  const [invertedMood, setInvertedMood] = useState(true);
 
   // Draggable 1998 desktop window
   const [winPos, setWinPos] = useState({ x: 0, y: 0 });
@@ -158,20 +156,10 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
     origY: number;
   } | null>(null);
 
-  const eyeRef = useRef<HTMLDivElement>(null);
   const heroStageRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
-      // Track giant eyeball pupil smoothly toward cursor
-      if (eyeRef.current) {
-        const rect = eyeRef.current.getBoundingClientRect();
-        const cx = rect.left + rect.width / 2;
-        const cy = rect.top + rect.height / 2;
-        const angle = Math.atan2(e.clientY - cy, e.clientX - cx);
-        const dist = Math.min(9, Math.hypot(e.clientX - cx, e.clientY - cy) / 28);
-        setPupilOffset({ x: Math.cos(angle) * dist, y: Math.sin(angle) * dist });
-      }
       // Handle dragging window
       if (draggingWin.current) {
         const { startX, startY, origX, origY } = draggingWin.current;
@@ -238,11 +226,6 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
     ]);
   };
 
-  const triggerBlink = () => {
-    setEyeBlinking(true);
-    setTimeout(() => setEyeBlinking(false), 180);
-  };
-
   const resetDesk = () => {
     setWinPos({ x: 0, y: 0 });
     setWallMarks([]);
@@ -261,8 +244,10 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
           WEIRD 1998 OS MENU BAR (ZERO GENERIC SAAS NAV!)
           ==================================================================== */}
       <header
-        className={`w-full sticky top-0 z-50 border-b-[2px] border-[#090909] px-3 sm:px-6 h-11 flex items-center justify-between gap-2 ${
-          invertedMood ? 'bg-[#090909] text-[#F2ECE4] border-[#F2ECE4]' : 'bg-[#FFFDF9] text-[#090909]'
+        className={`w-full sticky top-0 z-50 border-b-[2px] px-3 sm:px-6 h-11 flex items-center justify-between gap-2 ${
+          invertedMood
+            ? 'bg-[#060608] text-[#F2ECE4] border-[#F2ECE4]/30'
+            : 'bg-[#FFFDF9] text-[#090909] border-[#090909]'
         }`}
       >
         <div className="flex items-center gap-3 sm:gap-5 min-w-0">
@@ -300,16 +285,16 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
             type="button"
             onClick={() => setInvertedMood((v) => !v)}
             className="font-pixel text-base px-2.5 py-0.5 border border-current hover:bg-[#7A1F2B] hover:text-white cursor-pointer transition-colors"
-            title="Flip ink & paper"
+            title="Flip background tone"
           >
-            {invertedMood ? 'PAPER' : 'NEGATIVE'}
+            {invertedMood ? 'PAPER' : 'BLACK'}
           </button>
 
           <button
             type="button"
             onClick={resetDesk}
-            className="hidden lg:inline-flex items-center gap-1 font-pixel text-base px-2 py-0.5 border border-current hover:bg-[#090909] hover:text-white cursor-pointer"
-            title="Reset dragged windows"
+            className="hidden lg:inline-flex items-center gap-1 font-pixel text-base px-2 py-0.5 border border-current hover:bg-[#1D39C4] hover:text-white cursor-pointer"
+            title="Reset dragged window"
           >
             <RotateCcw className="w-3 h-3" />
             <span>RESET</span>
@@ -343,7 +328,13 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
             style={{
               left: m.x,
               top: m.y,
-              color: invertedMood && m.color === '#090909' ? '#E8C5C8' : m.color,
+              color: invertedMood
+                ? m.color === '#090909'
+                  ? '#F2ECE4'
+                  : m.color === '#7A1F2B'
+                  ? '#E8C5C8'
+                  : '#9BA8FF'
+                : m.color,
               transform: `translate(-50%, -50%) rotate(${m.rotate}deg) scale(${m.scale})`,
               fontSize: '28px',
             }}
@@ -365,15 +356,23 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
         />
 
         <div className="max-w-7xl mx-auto relative z-10 space-y-10">
-          {/* COLLAGED EXPRESSIVE MASTHEAD + GIANT MOUSE-WATCHING EYEBALL */}
+          {/* COLLAGED EXPRESSIVE MASTHEAD + SPINNING PORTAL COIN */}
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
             <div className="space-y-3 relative">
-              <div className="inline-flex flex-wrap items-center gap-2">
-                <span className="font-pixel text-lg bg-[#090909] text-[#F2ECE4] px-2.5 py-0.5 tracking-wider -rotate-1 inline-block">
+              <div className="inline-flex flex-wrap items-center gap-2.5">
+                <span
+                  className={`font-pixel text-lg px-2.5 py-0.5 tracking-wider -rotate-1 inline-block ${
+                    invertedMood ? 'bg-[#E8C5C8] text-[#090909]' : 'bg-[#090909] text-[#F2ECE4]'
+                  }`}
+                >
                   ISSUE #01 :: FOUNDING COHORT OPEN
                 </span>
-                <span className="font-scribble text-xl sm:text-2xl text-[#7A1F2B] font-bold">
-                  (psst: click empty paper to stamp it, or drag the window below!)
+                <span
+                  className={`font-scribble text-xl sm:text-2xl font-bold ${
+                    invertedMood ? 'text-[#E8C5C8]' : 'text-[#7A1F2B]'
+                  }`}
+                >
+                  (psst: click empty space to stamp it, or drag the window below!)
                 </span>
               </div>
 
@@ -386,46 +385,16 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
               </h1>
             </div>
 
-            {/* GIANT MOUSE-TRACKING EYEBALL + SPINNING PORTAL COIN */}
+            {/* SPINNING PORTAL COIN */}
             <div className="flex items-center gap-5 shrink-0 self-start lg:self-end">
-              {/* Interactive Watching Eyeball */}
-              <div
-                ref={eyeRef}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  triggerBlink();
-                }}
-                data-window="true"
-                className="w-28 h-20 sm:w-32 sm:h-24 bg-[#E8C5C8] border-[2.5px] border-[#090909] shadow-[5px_5px_0px_#090909] -rotate-3 flex flex-col items-center justify-center cursor-pointer relative overflow-hidden group"
-                title="I see you. Click to blink!"
-              >
-                <svg viewBox="0 0 120 72" className="w-24 h-16">
-                  {/* Eye White */}
-                  <path
-                    d={eyeBlinking ? 'M10,36 Q60,36 110,36 Q60,36 10,36 Z' : 'M10,36 Q60,4 110,36 Q60,68 10,36 Z'}
-                    fill="#FFFDF9"
-                    stroke="#090909"
-                    strokeWidth="3.5"
-                    strokeLinejoin="round"
-                  />
-                  {!eyeBlinking && (
-                    <g transform={`translate(${pupilOffset.x}, ${pupilOffset.y})`}>
-                      <circle cx="60" cy="36" r="14" fill="#1D39C4" stroke="#090909" strokeWidth="2.5" />
-                      <circle cx="60" cy="36" r="6.5" fill="#090909" />
-                      <circle cx="55" cy="31" r="2.5" fill="#FFFDF9" />
-                    </g>
-                  )}
-                </svg>
-                <span className="font-pixel text-[11px] uppercase tracking-widest text-[#090909] leading-none -mt-1">
-                  HUMAN EYES
-                </span>
-              </div>
-
-              {/* Spinning Circular Portal Button */}
               <button
                 type="button"
                 onClick={handleEnter}
-                className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-[#1D39C4] hover:bg-[#7A1F2B] text-[#F2ECE4] border-[2.5px] border-[#090909] shadow-[5px_5px_0px_#090909] flex items-center justify-center cursor-pointer transition-colors group shrink-0"
+                className={`relative w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-[#1D39C4] hover:bg-[#7A1F2B] text-[#F2ECE4] border-[2.5px] flex items-center justify-center cursor-pointer transition-colors group shrink-0 ${
+                  invertedMood
+                    ? 'border-[#F2ECE4] shadow-[5px_5px_0px_#E8C5C8]'
+                    : 'border-[#090909] shadow-[5px_5px_0px_#090909]'
+                }`}
                 title="Enter Windervale"
               >
                 <svg viewBox="0 0 100 100" className="w-full h-full animate-wv-spin absolute inset-0 p-1">
@@ -459,7 +428,11 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
                 transform: `translate(${winPos.x}px, ${winPos.y}px)`,
                 zIndex: 20,
               }}
-              className="bg-[#FFFDF9] text-[#090909] border-[2.5px] border-[#090909] shadow-[7px_7px_0px_#090909] relative"
+              className={`bg-[#FFFDF9] text-[#090909] border-[2.5px] relative ${
+                invertedMood
+                  ? 'border-[#F2ECE4] shadow-[7px_7px_0px_#1D39C4]'
+                  : 'border-[#090909] shadow-[7px_7px_0px_#090909]'
+              }`}
             >
               {/* Classic 1997 Striped Mac Titlebar (Drag Handle!) */}
               <div
@@ -538,14 +511,22 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
         {/* Asymmetric Zine Spread Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b-[2.5px] border-current pb-6">
           <div className="space-y-1">
-            <span className="font-pixel text-xl tracking-widest uppercase text-[#7A1F2B] block">
+            <span
+              className={`font-pixel text-xl tracking-widest uppercase block ${
+                invertedMood ? 'text-[#E8C5C8]' : 'text-[#7A1F2B]'
+              }`}
+            >
               FOLD-OUT ZINE // CLICK ANY CUTOUT TO FLIP IT OVER
             </span>
             <h2 className="font-shrikhand text-4xl sm:text-5xl lg:text-6xl leading-none">
               the 8 movements
             </h2>
           </div>
-          <p className="font-scribble text-2xl sm:text-3xl max-w-sm leading-tight text-[#1D39C4]">
+          <p
+            className={`font-scribble text-2xl sm:text-3xl max-w-sm leading-tight ${
+              invertedMood ? 'text-[#9BA8FF]' : 'text-[#1D39C4]'
+            }`}
+          >
             how a stray idea turns into a finished, protected work.
           </p>
         </div>
@@ -561,7 +542,11 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
                 onClick={() =>
                   setFlippedCards((prev) => ({ ...prev, [m.num]: !prev[m.num] }))
                 }
-                className={`${m.bg} ${m.text} ${m.tilt} hover:rotate-0 border-[2.5px] border-[#090909] p-6 shadow-[6px_6px_0px_#090909] hover:shadow-[9px_9px_0px_#090909] hover:-translate-y-1 transition-all duration-200 cursor-pointer relative flex flex-col justify-between min-h-[245px]`}
+                className={`${m.bg} ${m.text} ${m.tilt} hover:rotate-0 border-[2.5px] ${
+                  invertedMood
+                    ? 'border-[#F2ECE4]/55 shadow-[6px_6px_0px_rgba(232,197,200,0.28)] hover:shadow-[9px_9px_0px_rgba(232,197,200,0.45)]'
+                    : 'border-[#090909] shadow-[6px_6px_0px_#090909] hover:shadow-[9px_9px_0px_#090909]'
+                } p-6 hover:-translate-y-1 transition-all duration-200 cursor-pointer relative flex flex-col justify-between min-h-[245px]`}
               >
                 {/* Faux Translucent Zine Masking Tape (Dusty Rose / Silver, NO yellow) */}
                 <span
@@ -626,7 +611,11 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
             GIANT WEIRD COLLAGE DOORWAY CTA
             ==================================================================== */}
         <div className="pt-10 max-w-3xl mx-auto">
-          <div className="bg-[#090909] text-[#F2ECE4] border-[3px] border-[#090909] shadow-[10px_10px_0px_#7A1F2B] p-7 sm:p-10 relative overflow-hidden">
+          <div
+            className={`bg-[#090909] text-[#F2ECE4] border-[2.5px] shadow-[10px_10px_0px_#7A1F2B] p-7 sm:p-10 relative overflow-hidden ${
+              invertedMood ? 'border-[#F2ECE4]/80' : 'border-[#090909]'
+            }`}
+          >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 relative z-10">
               <div className="space-y-2">
                 <span className="font-pixel text-xl text-[#E8C5C8] tracking-widest block">
@@ -665,7 +654,11 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
                 key={s.label}
                 type="button"
                 onClick={() => setStickerNote(stickerNote === s.note ? null : s.note)}
-                className={`${s.bg} border-[2px] border-[#090909] px-3 py-1 font-pixel text-base tracking-widest uppercase shadow-[2px_2px_0px_#090909] hover:-translate-y-0.5 transition-transform cursor-pointer`}
+                className={`${s.bg} border-[2px] px-3 py-1 font-pixel text-base tracking-widest uppercase hover:-translate-y-0.5 transition-transform cursor-pointer ${
+                  invertedMood
+                    ? 'border-[#F2ECE4]/60 shadow-[2px_2px_0px_rgba(232,197,200,0.35)]'
+                    : 'border-[#090909] shadow-[2px_2px_0px_#090909]'
+                }`}
               >
                 {s.label}
               </button>
@@ -673,7 +666,11 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
           </div>
 
           {stickerNote && (
-            <p className="font-scribble text-2xl text-[#7A1F2B] font-bold animate-editorial-fade">
+            <p
+              className={`font-scribble text-2xl font-bold animate-editorial-fade ${
+                invertedMood ? 'text-[#E8C5C8]' : 'text-[#7A1F2B]'
+              }`}
+            >
               {stickerNote}
             </p>
           )}
@@ -683,7 +680,9 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
             <button
               type="button"
               onClick={() => setVisitorCount((c) => c + 1)}
-              className="inline-flex items-center gap-3 bg-[#090909] text-[#E8C5C8] border-[2px] border-[#090909] px-4 py-1.5 font-pixel text-xl tracking-[0.22em] cursor-pointer hover:bg-[#1D39C4] hover:text-white transition-colors"
+              className={`inline-flex items-center gap-3 bg-[#090909] text-[#E8C5C8] border-[2px] px-4 py-1.5 font-pixel text-xl tracking-[0.22em] cursor-pointer hover:bg-[#1D39C4] hover:text-white transition-colors ${
+                invertedMood ? 'border-[#F2ECE4]/55' : 'border-[#090909]'
+              }`}
               title="Classic 1998 web hit counter (click to ring it!)"
             >
               <span className="text-xs tracking-widest opacity-70">GUESTBOOK COUNTER</span>
