@@ -352,3 +352,156 @@ export const ArtifactChromeStar: React.FC<ArtifactProps> = ({ className = 'w-12 
     </g>
   </svg>
 );
+
+/**
+ * 7. Retro Brushed-Chrome & Dusty-Rose Analog Studio Monitor Headphones
+ * Tactile sculpted headband, metallic yokes, plush dusty-rose earcups, cobalt coiled cord accent.
+ */
+export const ArtifactStudioHeadphones: React.FC<ArtifactProps> = ({ className = 'w-36 h-36' }) => (
+  <svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+    <defs>
+      <linearGradient id="hpChrome" x1="30" y1="20" x2="170" y2="120" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="#FFFFFF" />
+        <stop offset="38%" stopColor="#C4CBD9" />
+        <stop offset="72%" stopColor="#ECEEF6" />
+        <stop offset="100%" stopColor="#6D7489" />
+      </linearGradient>
+      <linearGradient id="hpCup" x1="26" y1="90" x2="72" y2="162" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="#F5DDE0" />
+        <stop offset="42%" stopColor="#E8C5C8" />
+        <stop offset="82%" stopColor="#9E626C" />
+        <stop offset="100%" stopColor="#5C1A26" />
+      </linearGradient>
+      <linearGradient id="hpPad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stopColor="#262630" />
+        <stop offset="100%" stopColor="#0E0E13" />
+      </linearGradient>
+      <filter id="hpShadow" x="-15%" y="-15%" width="130%" height="135%">
+        <feDropShadow dx="0" dy="14" stdDeviation="10" floodColor="#000000" floodOpacity="0.65" />
+      </filter>
+    </defs>
+
+    <g filter="url(#hpShadow)">
+      {/* Coiled Cobalt Studio Cable curling out bottom-left */}
+      <path
+        d="M52 158 C46 174 62 178 56 188 C51 196 34 190 26 184"
+        stroke="#4F74FF"
+        strokeWidth="4"
+        strokeLinecap="round"
+        fill="none"
+      />
+      <path
+        d="M52 158 C46 174 62 178 56 188 C51 196 34 190 26 184"
+        stroke="#A6BAFF"
+        strokeWidth="1.2"
+        strokeLinecap="round"
+        strokeOpacity="0.7"
+        fill="none"
+      />
+
+      {/* Sculpted Chrome Outer Headband Arch */}
+      <path
+        d="M38 112 C38 48 64 24 100 24 C136 24 162 48 162 112"
+        stroke="url(#hpChrome)"
+        strokeWidth="11"
+        strokeLinecap="round"
+      />
+      {/* Matte Inner Cushion Band */}
+      <path
+        d="M54 68 C66 42 82 34 100 34 C118 34 134 42 146 68"
+        stroke="#1B1C24"
+        strokeWidth="9"
+        strokeLinecap="round"
+      />
+      <path
+        d="M58 64 C69 44 84 37 100 37 C116 37 131 44 142 64"
+        stroke="#FFFFFF"
+        strokeOpacity="0.22"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+
+      {/* Left Metallic Yoke & Earcup */}
+      <rect x="28" y="96" width="22" height="58" rx="11" fill="url(#hpCup)" stroke="#FFFFFF" strokeOpacity="0.4" strokeWidth="1.2" />
+      <rect x="46" y="92" width="18" height="66" rx="9" fill="url(#hpPad)" stroke="#E8C5C8" strokeOpacity="0.3" strokeWidth="1" />
+      <rect x="33" y="106" width="6" height="36" rx="3" fill="#FFFFFF" fillOpacity="0.35" />
+      <circle cx="39" cy="125" r="4" fill="#1D39C4" stroke="#FFFFFF" strokeOpacity="0.6" strokeWidth="1" />
+
+      {/* Right Metallic Yoke & Earcup */}
+      <rect x="150" y="96" width="22" height="58" rx="11" fill="url(#hpCup)" stroke="#FFFFFF" strokeOpacity="0.4" strokeWidth="1.2" />
+      <rect x="136" y="92" width="18" height="66" rx="9" fill="url(#hpPad)" stroke="#E8C5C8" strokeOpacity="0.3" strokeWidth="1" />
+      <rect x="160" y="106" width="6" height="36" rx="3" fill="#FFFFFF" fillOpacity="0.35" />
+      <circle cx="161" cy="125" r="4" fill="#1D39C4" stroke="#FFFFFF" strokeOpacity="0.6" strokeWidth="1" />
+    </g>
+  </svg>
+);
+
+/**
+ * 8. Sculptural Chrome & Oxblood Studio Fountain Pen with Suspended Cobalt Ink Droplet
+ * Iconic tactile writing & screenplay artifact floating diagonally.
+ */
+export const ArtifactFountainNib: React.FC<ArtifactProps> = ({ className = 'w-32 h-32' }) => (
+  <svg viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+    <defs>
+      <linearGradient id="penBarrel" x1="154" y1="22" x2="66" y2="112" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="#9E2A3B" />
+        <stop offset="45%" stopColor="#7A1F2B" />
+        <stop offset="82%" stopColor="#3B0D16" />
+        <stop offset="100%" stopColor="#1B060B" />
+      </linearGradient>
+      <linearGradient id="penNib" x1="78" y1="98" x2="28" y2="148" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="#FFFFFF" />
+        <stop offset="42%" stopColor="#CFD6E6" />
+        <stop offset="76%" stopColor="#E8C5C8" />
+        <stop offset="100%" stopColor="#6D758C" />
+      </linearGradient>
+      <radialGradient id="inkDrop" cx="35%" cy="30%" r="70%">
+        <stop offset="0%" stopColor="#A6BAFF" />
+        <stop offset="48%" stopColor="#1D39C4" />
+        <stop offset="100%" stopColor="#0C195C" />
+      </radialGradient>
+      <filter id="penShadow" x="-15%" y="-15%" width="135%" height="135%">
+        <feDropShadow dx="0" dy="12" stdDeviation="9" floodColor="#000000" floodOpacity="0.65" />
+      </filter>
+    </defs>
+
+    <g filter="url(#penShadow)">
+      {/* Floating Cobalt Ink Droplet suspended off nib tip */}
+      <path
+        d="M25 144 C25 144 35 156 35 163 C35 168.5 30.5 173 25 173 C19.5 173 15 168.5 15 163 C15 156 25 144 25 144 Z"
+        fill="url(#inkDrop)"
+        stroke="#9BA8FF"
+        strokeOpacity="0.65"
+        strokeWidth="1"
+      />
+      <ellipse cx="22" cy="160" rx="2.2" ry="3.5" fill="#FFFFFF" fillOpacity="0.65" />
+
+      {/* Glossy Oxblood Resin Pen Barrel */}
+      <path
+        d="M148 18 C154 24 156 34 148 42 L86 104 L68 86 L130 24 C138 16 144 14 148 18 Z"
+        fill="url(#penBarrel)"
+        stroke="#E8C5C8"
+        strokeOpacity="0.4"
+        strokeWidth="1.2"
+      />
+      {/* Specular Gloss Streak along Barrel */}
+      <path d="M138 26 L80 84" stroke="#FFFFFF" strokeOpacity="0.38" strokeWidth="3.5" strokeLinecap="round" />
+
+      {/* Chrome Collar Rings */}
+      <path d="M89 107 L65 83 L73 75 L97 99 Z" fill="url(#penNib)" stroke="#090909" strokeOpacity="0.35" strokeWidth="1" />
+
+      {/* Sculpted Chrome Calligraphy Nib */}
+      <path
+        d="M68 86 L86 104 L66 124 L31 139 L46 104 Z"
+        fill="url(#penNib)"
+        stroke="#FFFFFF"
+        strokeOpacity="0.7"
+        strokeWidth="1.2"
+      />
+      {/* Nib Center Slit & Breather Hole */}
+      <line x1="33" y1="137" x2="57" y2="113" stroke="#181A24" strokeWidth="1.6" strokeLinecap="round" />
+      <circle cx="59" cy="111" r="3.4" fill="#1D39C4" stroke="#090909" strokeWidth="1" />
+    </g>
+  </svg>
+);
+
