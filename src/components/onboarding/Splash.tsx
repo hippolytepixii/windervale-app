@@ -251,7 +251,7 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
   return (
     <div
       className={`min-h-screen w-full select-none overflow-x-hidden relative flex flex-col transition-all duration-300 ${
-        invertedMood ? 'bg-[#090909] text-[#F2ECE4]' : 'riso-paper text-[#090909]'
+        invertedMood ? 'riso-paper-negative text-[#F2ECE4]' : 'riso-paper text-[#090909]'
       } ${isExiting ? 'animate-page-turn' : ''}`}
     >
       {/* Mobile Top Install Announcement */}
@@ -384,19 +384,6 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
               >
                 windervale
               </h1>
-
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 pt-1">
-                <span className="font-shrikhand text-2xl sm:text-4xl lg:text-[42px] text-[#7A1F2B] leading-tight">
-                  a complete infrastructure
-                </span>
-                <span
-                  className={`font-arthouse italic text-3xl sm:text-5xl leading-none ${
-                    invertedMood ? 'text-[#E8C5C8]' : 'text-[#1D39C4]'
-                  }`}
-                >
-                  for weird, honest creative people.
-                </span>
-              </div>
             </div>
 
             {/* GIANT MOUSE-TRACKING EYEBALL + SPINNING PORTAL COIN */}
