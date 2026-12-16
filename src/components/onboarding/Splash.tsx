@@ -464,8 +464,8 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
                     </p>
                   )}
 
-                  <span className="inline-block pl-1 font-mono text-[10px] uppercase tracking-[0.22em] text-[#F2ECE4]/30 group-hover:text-[#E8C5C8]/80 transition-colors">
-                    {isOpen ? 'less' : 'more'}
+                  <span className="inline-block pl-1 font-mono text-[10px] uppercase tracking-[0.22em] text-[#F2ECE4]/0 group-hover:text-[#E8C5C8]/75 transition-colors duration-200">
+                    {isOpen ? 'close' : 'read more'}
                   </span>
                 </article>
               );
