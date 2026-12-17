@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { InstallAppButton, MobileInstallTopBanner, StandaloneAppPlaque } from '../common/InstallAppModal';
-import { ArtPlateFrame, ArtPlateCornerStars, MovementEtching } from './ArtPlateEtchings';
+import { MovementEtching } from './ArtPlateEtchings';
 import { ArrowRight, ArrowDown } from 'lucide-react';
 
 interface SplashProps {
@@ -367,46 +367,45 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
             />
           </div>
 
-          {/* 8 Minimalistic Fine-Art Ex-Libris Gallery Plates (Notched Corners + Hand-Etched Vignettes) */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 sm:gap-10">
+          {/* 8 Minimalistic Gallery Boxes with Very Light Baby Pink Thick Borders */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 sm:gap-9">
             {MOVEMENTS.map((m) => {
               const isOpen = expandedNum === m.num;
               return (
                 <article
                   key={m.num}
                   onClick={() => setExpandedNum(isOpen ? null : m.num)}
-                  className="group relative px-8 py-9 sm:px-10 sm:py-10 bg-white/[0.014] hover:bg-white/[0.03] cursor-pointer transition-all duration-300"
+                  className="group relative px-8 py-9 sm:px-9 sm:py-10 border-[3px] border-[#FADCE2] bg-[#0B0A0D]/80 hover:bg-[#121015] cursor-pointer transition-colors duration-300"
                 >
-                  {/* Delicate Inward-Notched Archival Bookplate Outline + Corner Micro-Stars */}
-                  <ArtPlateFrame />
-                  <ArtPlateCornerStars />
-
                   <div className="relative z-10 space-y-4">
-                    {/* Top Row: Graceful Roman/Arabic Numeral + Bespoke Fine-Art Line Etching */}
+                    {/* Top Row: Graceful Numeral + Bespoke Fine-Art Line Etching */}
                     <div className="flex items-center justify-between gap-4">
-                      <span className="font-arthouse text-3xl leading-none text-[#E8C5C8]/70 tracking-wider">
+                      <span className="font-arthouse text-3xl leading-none text-[#FADCE2] tracking-wider">
                         {m.num}
                       </span>
-                      <MovementEtching num={m.num} />
+                      <MovementEtching
+                        num={m.num}
+                        className="w-8 h-8 text-[#FADCE2]/75 group-hover:text-[#FADCE2] transition-colors duration-300"
+                      />
                     </div>
 
                     {/* Title & Calm Serif Copy */}
                     <div className="space-y-2.5 pt-1">
-                      <h3 className="font-serif text-2xl sm:text-[26px] text-[#F2ECE4] font-normal tracking-tight group-hover:text-[#E8C5C8] transition-colors">
+                      <h3 className="font-serif text-2xl sm:text-[26px] text-[#F2ECE4] font-normal tracking-tight group-hover:text-[#FADCE2] transition-colors">
                         {m.title}
                       </h3>
-                      <p className="font-serif text-[15px] leading-[1.82] text-[#F2ECE4]/66">
+                      <p className="font-serif text-[15px] leading-[1.82] text-[#F2ECE4]/70">
                         {m.desc}
                       </p>
                       {isOpen && (
-                        <p className="font-serif text-[15px] leading-[1.8] text-[#E8C5C8]/92 pt-2 animate-editorial-fade">
+                        <p className="font-serif text-[15px] leading-[1.8] text-[#FADCE2] pt-2 animate-editorial-fade">
                           {m.detail}
                         </p>
                       )}
                     </div>
 
                     {/* Whisper-Subtle Hover Cue */}
-                    <span className="inline-block font-serif text-xs tracking-widest lowercase text-[#E8C5C8]/35 group-hover:text-[#E8C5C8]/85 transition-colors">
+                    <span className="inline-block font-serif text-xs tracking-widest lowercase text-[#FADCE2]/45 group-hover:text-[#FADCE2] transition-colors">
                       {isOpen ? 'close note' : 'open note'}
                     </span>
                   </div>
