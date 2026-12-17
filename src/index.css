@@ -499,10 +499,10 @@
   animation: wvDriftAlt 7.4s ease-in-out infinite;
 }
 
-/* Pure Matte Black Canvas with Whisper-Light Surrealist Linework (Clean, Zero Dots, Zero Yellow) */
+/* Pure Matte Black Canvas with Whisper-Light Surrealist Linework (Zero Blue, Zero Dots, Zero Yellow) */
 .wv-obsidian-canvas {
   background-color: #08080A;
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320' viewBox='0 0 320 320'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M0 72 Q80 28 160 72 T320 72' stroke='%23E8C5C8' stroke-opacity='0.045' stroke-width='1.1'/%3E%3Cpath d='M0 228 Q80 272 160 228 T320 228' stroke='%239BA8FF' stroke-opacity='0.04' stroke-width='1'/%3E%3Cpath d='M84 0 Q122 80 84 160 T84 320' stroke='%23E8C5C8' stroke-opacity='0.035' stroke-width='1'/%3E%3Cpath d='M236 0 Q198 80 236 160 T236 320' stroke='%239BA8FF' stroke-opacity='0.035' stroke-width='1'/%3E%3Cpath d='M150 150 c0-10 14-10 14 0 c0 13-22 13-22-2 c0-18 30-18 30 2' stroke='%23E8C5C8' stroke-opacity='0.05' stroke-width='1.1'/%3E%3Cpath d='M256 126 A13 13 0 1 0 269 146 A9.5 9.5 0 1 1 256 126 Z' stroke='%239BA8FF' stroke-opacity='0.05' stroke-width='1'/%3E%3C/g%3E%3C/svg%3E");
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320' viewBox='0 0 320 320'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M0 72 Q80 28 160 72 T320 72' stroke='%23E8C5C8' stroke-opacity='0.045' stroke-width='1.1'/%3E%3Cpath d='M0 228 Q80 272 160 228 T320 228' stroke='%23F2ECE4' stroke-opacity='0.032' stroke-width='1'/%3E%3Cpath d='M84 0 Q122 80 84 160 T84 320' stroke='%23E8C5C8' stroke-opacity='0.035' stroke-width='1'/%3E%3Cpath d='M236 0 Q198 80 236 160 T236 320' stroke='%23F2ECE4' stroke-opacity='0.03' stroke-width='1'/%3E%3Cpath d='M150 150 c0-10 14-10 14 0 c0 13-22 13-22-2 c0-18 30-18 30 2' stroke='%23E8C5C8' stroke-opacity='0.048' stroke-width='1.1'/%3E%3Cpath d='M256 126 A13 13 0 1 0 269 146 A9.5 9.5 0 1 1 256 126 Z' stroke='%23F2ECE4' stroke-opacity='0.04' stroke-width='1'/%3E%3C/g%3E%3C/svg%3E");
   background-size: 320px 320px;
 }

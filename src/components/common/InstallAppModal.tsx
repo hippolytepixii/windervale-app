@@ -357,10 +357,10 @@ export const InstallAppButton: React.FC<{
         <button
           onClick={handleClick}
           type="button"
-          className={`inline-flex items-center gap-2 rounded-full border border-white/15 hover:border-white/40 bg-white/[0.03] hover:bg-white/[0.08] text-[#F2ECE4]/80 hover:text-[#F2ECE4] px-4 py-2 text-xs font-sans font-normal tracking-wide transition-all cursor-pointer select-none ${className}`}
+          className={`inline-flex items-center gap-1.5 text-[#F2ECE4]/60 hover:text-[#E8C5C8] text-sm font-serif tracking-wide transition-colors cursor-pointer select-none ${className}`}
           title="Install Standalone App"
         >
-          <Smartphone className="w-3.5 h-3.5 opacity-80" />
+          <Smartphone className="w-3.5 h-3.5 opacity-75" />
           <span>Get App</span>
         </button>
         <InstallAppModal isOpen={showModal} onClose={() => setShowModal(false)} />

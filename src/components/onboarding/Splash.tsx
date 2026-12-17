@@ -26,56 +26,56 @@ const MOVEMENTS = [
     title: 'Find People',
     desc: 'Browse the Human Map. Discover verified practitioners across cinema, sound, visual art, typography, and architecture.',
     detail: 'Search by discipline, medium, or city across the global map without an algorithm deciding who you meet.',
-    numColor: 'text-[#9BA8FF]/75',
+    numColor: 'text-[#E8C5C8]/65',
   },
   {
     num: '02',
     title: 'Meet',
     desc: 'Inspect their Creative Dossier: real background, working philosophy, past works, and active studio availability.',
     detail: 'Every monograph shows what they make, what they can offer, and what kind of project they are seeking.',
-    numColor: 'text-[#E8C5C8]/80',
+    numColor: 'text-[#F2ECE4]/32',
   },
   {
     num: '03',
     title: 'Connect',
     desc: 'Request connection through a direct creative note. Once accepted, an unmediated studio channel opens.',
     detail: 'Send an actual letter with your project intent. No cold spam, no read-receipt games.',
-    numColor: 'text-[#E8C5C8]/80',
+    numColor: 'text-[#F2ECE4]/32',
   },
   {
     num: '04',
     title: 'Make',
     desc: 'Instantiate a project inside your Workspace: independent film, album, publication, monograph, or exhibition.',
     detail: 'Spin up a PIN-lockable private creative room built around the work itself, not chat noise.',
-    numColor: 'text-[#9BA8FF]/75',
+    numColor: 'text-[#E8C5C8]/65',
   },
   {
     num: '05',
     title: 'Build',
     desc: 'A dedicated production atelier. Maintain call sheets, scripts, track lists, production milestones, and crew rosters.',
     detail: 'Twelve dedicated studio modules plus a freeform custom atelier for rough cuts, stems, and notes.',
-    numColor: 'text-[#9BA8FF]/75',
+    numColor: 'text-[#E8C5C8]/65',
   },
   {
     num: '06',
     title: 'Protect',
     desc: 'Structure clear rights, split sheets, and deal terms. Safeguard intellectual property before the work leaves the studio.',
     detail: 'Generate immutable SHA-256 time-stamped IP Slip Sheets and structured ownership ledgers.',
-    numColor: 'text-[#E8C5C8]/80',
+    numColor: 'text-[#F2ECE4]/32',
   },
   {
     num: '07',
     title: 'Remember',
     desc: 'Preserve key creative decisions, milestones, and production notes in a permanent, immutable archive.',
     detail: 'Keep a permanent production memory so months later you still know why scene 04 got recut.',
-    numColor: 'text-[#E8C5C8]/80',
+    numColor: 'text-[#F2ECE4]/32',
   },
   {
     num: '08',
     title: 'Complete',
     desc: 'Archive the finished piece. Generate cinema-grade credits, verified rights registry, and final master documentation.',
     detail: 'Walk away with verified contributor credits, distribution records, and a permanent dossier.',
-    numColor: 'text-[#9BA8FF]/75',
+    numColor: 'text-[#E8C5C8]/65',
   },
 ];
 
@@ -200,14 +200,14 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
           windervale
         </button>
 
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-6 shrink-0">
           <div className="hidden sm:block">
             <InstallAppButton variant="minimal" />
           </div>
           <button
             type="button"
             onClick={handleEnter}
-            className="group inline-flex items-center gap-2 rounded-full bg-[#F2ECE4] hover:bg-[#E8C5C8] text-[#08080A] px-5 py-2.5 text-xs font-sans font-medium tracking-wide transition-all cursor-pointer"
+            className="group inline-flex items-center gap-2 text-[#F2ECE4] hover:text-[#E8C5C8] text-sm font-serif tracking-wide pb-0.5 border-b border-[#F2ECE4]/35 hover:border-[#E8C5C8] transition-colors cursor-pointer"
           >
             <span>Enter Windervale</span>
             <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
@@ -220,10 +220,10 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
           ==================================================================== */}
       <section className="relative w-full min-h-[86vh] flex flex-col items-center justify-center px-6 sm:px-10 pt-8 pb-24">
         {/* FLOATING STUDIO ARTIFACTS (DESKTOP OUTER MARGINS — AIRY, NEVER OVERCROWDED) */}
-        {/* Left Top: Translucent Cobalt Cassette */}
+        {/* Left Top: Smoked-Glass & Dusty-Rose Cassette */}
         <DraggableArtifact
           id="cassette"
-          label="cobalt tape"
+          label="studio tape"
           initialRotate={-11}
           offset={offsets.cassette || { x: 0, y: 0 }}
           onStartDrag={handleStartDrag}
@@ -326,24 +326,19 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
 
         {/* CENTERED CLEAN EDITORIAL COLUMN */}
         <div className="max-w-xl mx-auto text-center relative z-10 space-y-8">
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.03] px-3.5 py-1 text-[11px] font-mono uppercase tracking-[0.2em] text-[#E8C5C8]/90">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#1D39C4]" />
-            <span>Founding Cohort 2026</span>
-          </div>
-
-          <h1 className="font-brand text-[clamp(4.6rem,13vw,9.2rem)] leading-[0.84] lowercase tracking-normal text-[#F2ECE4]">
+          <h1 className="font-brand text-[clamp(4.8rem,13.5vw,9.4rem)] leading-[0.84] lowercase tracking-normal text-[#F2ECE4]">
             windervale
           </h1>
 
-          <p className="font-serif text-lg sm:text-[21px] leading-[1.68] text-[#F2ECE4]/75 font-normal max-w-lg mx-auto">
+          <p className="font-serif text-lg sm:text-[21px] leading-[1.7] text-[#F2ECE4]/74 font-normal max-w-lg mx-auto">
             No algorithmic scoring. No vanity metrics. No corporate feed. Just filmmakers, musicians, writers, photographers, and designers building master works together in unmediated studio spaces.
           </p>
 
-          <div className="pt-2 flex flex-wrap items-center justify-center gap-3.5">
+          <div className="pt-3 flex flex-wrap items-center justify-center gap-7">
             <button
               type="button"
               onClick={handleEnter}
-              className="group inline-flex items-center gap-2.5 rounded-full bg-[#F2ECE4] hover:bg-[#E8C5C8] text-[#08080A] px-7 py-3.5 text-sm font-sans font-medium tracking-wide transition-all cursor-pointer"
+              className="group inline-flex items-center gap-2.5 bg-[#F2ECE4] hover:bg-[#E8C5C8] text-[#08080A] px-7 py-3 text-base font-serif tracking-wide transition-colors cursor-pointer"
             >
               <span>Enter Windervale</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
@@ -352,10 +347,10 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
             <button
               type="button"
               onClick={scrollToMovements}
-              className="inline-flex items-center gap-2 rounded-full border border-white/15 hover:border-white/40 text-[#F2ECE4]/80 hover:text-[#F2ECE4] px-6 py-3.5 text-sm font-sans font-normal transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-[#F2ECE4]/65 hover:text-[#E8C5C8] text-base font-serif tracking-wide pb-0.5 border-b border-[#F2ECE4]/25 hover:border-[#E8C5C8] transition-colors cursor-pointer"
             >
               <span>How it works</span>
-              <ArrowDown className="w-3.5 h-3.5 opacity-70" />
+              <ArrowDown className="w-3.5 h-3.5 opacity-75" />
             </button>
           </div>
         </div>
@@ -408,11 +403,8 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
         <div className="max-w-3xl mx-auto">
           {/* Section Intro + Floating Studio Headphones Artifact */}
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 pb-20">
-            <div className="max-w-md space-y-3">
-              <p className="text-[11px] font-mono uppercase tracking-[0.24em] text-[#E8C5C8]/75">
-                01 TO 08 / THE STUDIO LIFECYCLE
-              </p>
-              <h2 className="font-serif text-3xl sm:text-4xl leading-[1.22] text-[#F2ECE4] font-normal">
+            <div className="max-w-md space-y-2">
+              <h2 className="font-serif text-3xl sm:text-4xl leading-[1.24] text-[#F2ECE4] font-normal">
                 How a stray idea becomes a finished, protected work.
               </h2>
             </div>
@@ -505,20 +497,17 @@ export const Splash: React.FC<SplashProps> = ({ onComplete }) => {
             <ArtifactFilmCanister className="w-32 xl:w-36 h-auto" />
           </DraggableArtifact>
 
-          <p className="text-[11px] font-mono uppercase tracking-[0.22em] text-[#9BA8FF]/80">
-            HUMAN-CURATED / ZERO NOISE
-          </p>
           <h3 className="font-brand text-6xl sm:text-7xl lowercase leading-none text-[#F2ECE4]">
             come inside.
           </h3>
           <p className="font-serif text-base sm:text-lg text-[#F2ECE4]/65 max-w-md mx-auto leading-relaxed">
             Open the Human Map, submit your monograph, and build with people who care about craft.
           </p>
-          <div className="pt-3">
+          <div className="pt-4">
             <button
               type="button"
               onClick={handleEnter}
-              className="group inline-flex items-center gap-2.5 rounded-full bg-[#F2ECE4] hover:bg-[#E8C5C8] text-[#08080A] px-8 py-3.5 text-sm font-sans font-medium tracking-wide transition-all cursor-pointer"
+              className="group inline-flex items-center gap-2.5 bg-[#F2ECE4] hover:bg-[#E8C5C8] text-[#08080A] px-8 py-3 text-base font-serif tracking-wide transition-colors cursor-pointer"
             >
               <span>Enter Windervale</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
